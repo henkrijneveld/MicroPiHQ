@@ -33,7 +33,7 @@ if [ -e "$output" ]; then
 fi
 
 read -r w h < <(magick identify -ping -format '%w %h\n' "$photo")
-read -r ow oh iw ih ix iy < <(magick identify -ping -format '%w %h %[micropihq-image-width] %[micropihq-image-height] %[micropihq-image-x] %[micropihq-image-y]\n' "$overlay")
+read -r ow oh iw ih ix iy < <(magick identify -format '%w %h %[micropihq-image-width] %[micropihq-image-height] %[micropihq-image-x] %[micropihq-image-y]\n' "$overlay")
 
 for value in "$w" "$h" "$ow" "$oh" "$iw" "$ih" "$ix" "$iy"; do
     if [[ ! "$value" =~ ^(0|[1-9][0-9]*)$ ]]; then
