@@ -23,6 +23,15 @@ mkdir -p "$PHOTOS_DIR"
 rm -rf -- "$MERTENS_TARGET"
 install -m 0555 "$MERTENS_SOURCE" "$MERTENS_TARGET"
 
+OVERLAY_SOURCE="$ROOT_DIR/resources/overlay.sh"
+OVERLAY_TARGET="$PHOTOS_DIR/overlay.sh"
+if [ ! -f "$OVERLAY_SOURCE" ]; then
+  echo "Canonical overlay script is missing: $OVERLAY_SOURCE" >&2
+  exit 78
+fi
+rm -f -- "$OVERLAY_TARGET"
+install -m 0555 "$OVERLAY_SOURCE" "$OVERLAY_TARGET"
+
 if [ ! -x "$PYTHON" ]; then
   echo "System Python is missing: $PYTHON" >&2
   exit 78
