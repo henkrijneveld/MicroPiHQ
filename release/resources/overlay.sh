@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [ "$#" -lt 1 ] || [ "$#" -gt 3 ]; then
-    echo "Usage: $0 PHOTO [OVERLAY.png] [OUTPUT.png]" >&2
+    echo "Usage: $0 PHOTO [OVERLAY.png] [OUTPUT.jpg]" >&2
     exit 1
 fi
 
@@ -16,17 +16,18 @@ fi
 
 photo="$1"
 overlay="${2:-${photo%.*}-overlay.png}"
-output="${3:-${photo%.*}-measured.png}"
+output="${3:-${photo%.*}-measured.jpg}"
 
 # Resolve paths to avoid treating filenames as command-line switches.
 photo="$(realpath -e -- "$photo")"
 overlay="$(realpath -e -- "$overlay")"
 output="$(realpath -m -- "$output")"
 
-if [[ "${output,,}" != *.png ]]; then
-    echo "Output must be a PNG (lossless)." >&2
-    exit 1
-fi
+case "${output,,}" in
+    *.jpg|*.jpeg) extension=jpg; output_options=(-alpha off -quality 90 -sampling-factor 4:4:4) ;;
+    *.png) extension=png; output_options=() ;;
+    *) echo "Output must be a JPEG or PNG." >&2; exit 1 ;;
+esac
 if [ -e "$output" ]; then
     echo "Output already exists: $output" >&2
     exit 1
@@ -47,13 +48,13 @@ if (( w != iw || h != ih || w <= 0 || h <= 0 || ix + w != ow || iy != 0 || h > o
     exit 1
 fi
 
-# Extend to the left and bottom without changing any source pixels.
+# Extend to the left and bottom without resizing the source image.
 # The overlay contains the annotations and ruler margins.
-tmp="$(mktemp --tmpdir="$(dirname "$output")" .overlay-XXXXXXXX.png)"
+tmp="$(mktemp --tmpdir="$(dirname "$output")" .overlay-XXXXXXXX."$extension")"
 trap 'rm -f -- "$tmp"' EXIT
 magick "$photo" +repage -background white -gravity northeast \
     -extent "${ow}x${oh}" "$overlay" +repage -gravity northwest \
-    -compose over -composite "$tmp"
+    -compose over -composite "${output_options[@]}" "$tmp"
 # Hard-linking into place also refuses to overwrite a file created concurrently.
 ln -- "$tmp" "$output"
 echo "Created: $output"
