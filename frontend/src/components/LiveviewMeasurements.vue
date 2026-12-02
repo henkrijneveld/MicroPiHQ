@@ -221,14 +221,21 @@ const calibrationFov = computed(() => {
   return Number.isFinite(result) && result > 0 ? Number(result.toPrecision(8)) : null
 })
 
+function cancelCalibration() {
+  if (!calibrationOpen.value || lineDrag) return
+  calibrationOpen.value = false
+  delete lines.value.green
+  referenceLength.value = ''
+  nextTick(clampPanel)
+}
+
 function toggleCalibration() {
   if (lineDrag) return
   if (calibrationOpen.value) {
     if (calibrationFov.value !== null) {
       emit('calibrate', { value: calibrationFov.value, unit: referenceUnit.value })
     }
-    calibrationOpen.value = false
-    delete lines.value.green
+    cancelCalibration()
   } else {
     if (!ready.value) return
     referenceLength.value = ''
@@ -362,6 +369,9 @@ function stopPanel(event) {
         <span>{{ t('measurement.calibration') }}</span>
         <button type="button" class="cal-button" :aria-pressed="calibrationOpen"
           :disabled="!calibrationOpen && !ready" @click="toggleCalibration">Cal</button>
+        <button type="button" class="cal-cancel" :disabled="!calibrationOpen"
+          :title="t('measurement.cancelCalibration')" :aria-label="t('measurement.cancelCalibration')"
+          @click="cancelCalibration">×</button>
       </div>
       <template v-if="calibrationOpen">
         <label for="calibration-distance">{{ t('measurement.referenceLength') }}</label>
@@ -421,7 +431,8 @@ function stopPanel(event) {
 .measurement-footer button { flex-shrink: 0; }
 .calibration-panel { border-top: 1px solid #888; margin-top: 6px; padding-top: 5px; }
 .calibration-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-.calibration-heading span { color: #7aff99; }
+.calibration-heading span { color: #7aff99; margin-right: auto; }
+.calibration-heading .cal-cancel { padding: 0 5px; }
 .measurement-panel .cal-button[aria-pressed='true'] { background: #d6ffe0; color: #006920; border-color: #00a82e; }
 .calibration-panel label { display: block; margin: 4px 0 2px; }
 .calibration-input { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
