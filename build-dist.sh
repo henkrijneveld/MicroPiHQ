@@ -50,6 +50,8 @@ cp release/resources/mertens.sh "$DIST_DIR/resources/mertens.sh"
 cp release/resources/mertens.sh "$DIST_DIR/photos/mertens.sh"
 cp release/resources/mertensall.sh "$DIST_DIR/resources/mertensall.sh"
 cp release/resources/mertensall.sh "$DIST_DIR/photos/mertensall.sh"
+cp release/resources/overlay.sh "$DIST_DIR/resources/overlay.sh"
+cp release/resources/overlay.sh "$DIST_DIR/photos/overlay.sh"
 
 find "$DIST_DIR/backend" -type d -name '__pycache__' -prune -exec rm -rf {} +
 find "$DIST_DIR/backend" -type f -name '*.py[co]' -delete
@@ -70,7 +72,9 @@ chmod 0555 \
   "$DIST_DIR/resources/mertens.sh" \
   "$DIST_DIR/photos/mertens.sh" \
   "$DIST_DIR/resources/mertensall.sh" \
-  "$DIST_DIR/photos/mertensall.sh"
+  "$DIST_DIR/photos/mertensall.sh" \
+  "$DIST_DIR/resources/overlay.sh" \
+  "$DIST_DIR/photos/overlay.sh"
 
 echo "Creating ZIP..."
 rm -f "$ZIP_FILE"
