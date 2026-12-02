@@ -232,7 +232,7 @@ function formatResult(value, suffix) {
   return value == null ? '—' : formatNumber(value, { maximumFractionDigits: 1 }) + suffix
 }
 
-const handleRadius = computed(() => geometry.value ? 5 * width.value / geometry.value.width : 0)
+const handleRadius = computed(() => geometry.value ? 6.25 * width.value / geometry.value.width : 0)
 
 function boundedPanelPosition(x, y) {
   const element = panel.value
@@ -280,7 +280,7 @@ function stopPanel(event) {
     @pointerup.stop="finishLine($event)" @pointercancel.stop="finishLine($event, true)"
     @lostpointercapture.stop="finishLine($event, true)">
     <template v-for="colour in colours" :key="colour">
-      <g v-if="lines[colour]" :class="'measurement-' + colour">
+      <g v-if="lines[colour]" :class="['measurement-' + colour, { 'inactive-handles': mode !== colour }]">
         <line :x1="displayPoint(lines[colour].a).x" :y1="displayPoint(lines[colour].a).y"
           :x2="displayPoint(lines[colour].b).x" :y2="displayPoint(lines[colour].b).y" />
         <circle v-for="endpoint in ['a', 'b']" :key="endpoint"
@@ -306,7 +306,7 @@ function stopPanel(event) {
     </div>
     <div v-for="colour in colours" :key="colour" class="measurement-row">
       <span :class="'value-' + colour">{{ t('measurement.' + colour) }}</span>
-      <output>{{ formatLength(colour === 'red' ? redPixels : bluePixels) }}</output>
+      <output :title="formatLength(colour === 'red' ? redPixels : bluePixels)">{{ formatLength(colour === 'red' ? redPixels : bluePixels) }}</output>
       <button type="button" :disabled="!lines[colour]"
         :title="t('measurement.clear') + ': ' + t('measurement.' + colour)"
         :aria-label="t('measurement.clear') + ': ' + t('measurement.' + colour)"
@@ -319,7 +319,7 @@ function stopPanel(event) {
       <span>{{ t('measurement.ratio') }}</span><output>{{ formatResult(ratio, '%') }}</output>
     </div>
     <div class="measurement-footer">
-      <span>{{ calibrated ? 'FOV: ' + formatNumber(fov, { maximumSignificantDigits: 5 }) + ' ' + unit : t('measurement.noFov') }}</span>
+      <span :title="calibrated ? 'FOV: ' + formatNumber(fov, { maximumSignificantDigits: 5 }) + ' ' + unit : t('measurement.noFov')">{{ calibrated ? 'FOV: ' + formatNumber(fov, { maximumSignificantDigits: 5 }) + ' ' + unit : t('measurement.noFov') }}</span>
       <button type="button" :disabled="!lines.red && !lines.blue" @click="clearAll">{{ t('measurement.clearAll') }}</button>
     </div>
   </aside>
@@ -330,31 +330,36 @@ function stopPanel(event) {
 .measurement-svg.is-measuring { pointer-events: auto; cursor: crosshair; touch-action: none; }
 .measurement-red { color: #ff3030; }
 .measurement-blue { color: #397dff; }
-.measurement-svg line { stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.measurement-svg line { stroke: currentColor; stroke-width: 3; vector-effect: non-scaling-stroke; }
 .measurement-svg circle { fill: currentColor; stroke: white; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.measurement-svg .inactive-handles circle { fill: #999; }
 .measurement-panel {
-  position: absolute; top: 12px; left: 12px; z-index: 2; width: max-content;
+  position: absolute; top: 12px; left: 12px; z-index: 2; width: 175px; box-sizing: border-box;
   max-width: calc(100% - 24px); padding: 6px; border-radius: 5px;
   background: rgb(0 0 0 / 75%); color: white; cursor: default;
   font-size: 0.85rem; font-variant-numeric: tabular-nums; user-select: none;
 }
 .measurement-title { font-weight: bold; cursor: grab; padding: 3px 2px 6px; touch-action: none; }
 .measurement-title:active { cursor: grabbing; }
-.measurement-buttons, .measurement-footer { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.measurement-buttons, .measurement-footer { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+.measurement-buttons button { flex: 1 1 auto; min-width: 0; }
 .measurement-panel button {
   color: #111; background: #f1f1f1; border: 2px solid #777; border-radius: 4px;
-  opacity: 1; padding: 3px 6px;
+  opacity: 1; padding: 3px 4px;
 }
 .measurement-panel button[aria-pressed='true'] { background: white; border-color: #fff; outline: 1px solid #aaa; }
 .measurement-panel .mode-red { color: #bb0000; }
 .measurement-panel .mode-blue { color: #0043bb; }
 .measurement-panel .mode-pan[aria-pressed='true'] { color: blue; }
 .measurement-panel button:disabled { opacity: 0.5; cursor: default; }
-.measurement-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 24px; align-items: center; gap: 5px; min-height: 25px; }
-.measurement-row output { text-align: right; white-space: nowrap; }
+.measurement-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) 24px; align-items: center; gap: 5px; height: 28px; }
+.measurement-row output { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.measurement-row > span { white-space: nowrap; }
 .measurement-row button { padding: 0 5px; }
 .value-red { color: #ff7575; }
 .value-blue { color: #8db2ff; }
 .measurement-footer { justify-content: space-between; margin-top: 4px; }
+.measurement-footer > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.measurement-footer button { flex-shrink: 0; }
 @media (max-width: 740px) { .measurement-panel { top: 92px; } }
 </style>
