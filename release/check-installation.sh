@@ -60,6 +60,16 @@ check_executable "$ROOT_DIR/resources/mertens.sh" "Canonical Mertens script"
 check_executable "$ROOT_DIR/photos/mertens.sh" "Mertens-script in photos"
 check_executable "$ROOT_DIR/resources/mertensall.sh" "Canonical batch Mertens script"
 check_executable "$ROOT_DIR/photos/mertensall.sh" "Batch Mertens script in photos"
+check_executable "$ROOT_DIR/resources/overlay.sh" "Canonical overlay script"
+check_executable "$ROOT_DIR/photos/overlay.sh" "Overlay script in photos"
+
+if [ -f "$ROOT_DIR/resources/overlay.sh" ] && [ -f "$ROOT_DIR/photos/overlay.sh" ]; then
+  if cmp -s "$ROOT_DIR/resources/overlay.sh" "$ROOT_DIR/photos/overlay.sh" && [ "$(stat -c '%a' "$ROOT_DIR/photos/overlay.sh")" = "555" ]; then
+    pass "Overlay script in photos is up to date (0555)"
+  else
+    fail "Overlay script in photos differs from canonical copy or mode 0555"
+  fi
+fi
 
 if [ -f "$ROOT_DIR/resources/mertens.sh" ] && [ -f "$ROOT_DIR/photos/mertens.sh" ]; then
   if cmp -s "$ROOT_DIR/resources/mertens.sh" "$ROOT_DIR/photos/mertens.sh"; then
@@ -125,6 +135,7 @@ if [ -x "$PYTHON" ]; then
 from pathlib import Path
 import libcamera
 import picamera2
+from PIL import Image, ImageDraw, ImageFont
 
 path = Path(picamera2.__file__).resolve()
 print(path)
