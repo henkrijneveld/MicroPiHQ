@@ -406,6 +406,8 @@ async function takePhoto() {
         fov_unit: fov == null ? null : fovUnit.value,
         measurement_lines: captureMeasurementLines(),
         measurement_note: captureMeasurementNote(),
+        flip_horizontal: previewFlip.value.includes('h'),
+        flip_vertical: previewFlip.value.includes('v'),
       }),
     })
 
