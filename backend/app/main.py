@@ -22,6 +22,9 @@ from picamera2 import Picamera2
 from picamera2.encoders import MJPEGEncoder
 from picamera2.outputs import FileOutput
 from pydantic import BaseModel
+from PIL import Image
+
+from .measurement_overlay import save_overlay
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 PREVIEW_RESOLUTIONS = {"low": (640, 480), "high": (1280, 960)}
@@ -195,6 +198,7 @@ class PhotoSettings(BaseModel):
     aeb: bool | None = None
     fov_value: float | None = None
     fov_unit: str | None = None
+    measurement_lines: dict[str, tuple[tuple[float, float], tuple[float, float]]] | None = None
 
 
 class WhiteBalanceSettings(BaseModel):
@@ -282,14 +286,14 @@ def get_unique_photo_path(filename: str):
     counter = 2
 
     while photo_path.exists():
-        photo_path = PHOTO_DIR / f"{Path(filename).stem}-{counter}.jpg"
+        photo_path = PHOTO_DIR / f"{Path(filename).stem}-{counter}{Path(filename).suffix}"
         counter += 1
 
     return photo_path
 
 
 def get_photo_path(filename: str):
-    if filename != Path(filename).name or Path(filename).suffix.lower() != ".jpg":
+    if filename != Path(filename).name or Path(filename).suffix.lower() not in {".jpg", ".png"}:
         raise HTTPException(status_code=400, detail="Invalid photo filename")
 
     photo_path = PHOTO_DIR / filename
@@ -789,7 +793,7 @@ def take_photo(settings: PhotoSettings):
         )
 
     if settings.fov_value is not None:
-        if settings.fov_value <= 0:
+        if not isfinite(settings.fov_value) or settings.fov_value <= 0:
             raise HTTPException(
                 status_code=400,
                 detail="FOV must be greater than 0",
@@ -800,6 +804,12 @@ def take_photo(settings: PhotoSettings):
                 status_code=400,
                 detail="FOV unit must be µm, mm or cm",
             )
+
+    lines = settings.measurement_lines or {}
+    if any(colour not in {"red", "blue"} or not all(
+        isfinite(value) and 0 <= value <= 1 for point in line for value in point
+    ) for colour, line in lines.items()):
+        raise HTTPException(status_code=400, detail="Invalid measurement coordinates")
 
     capture_mode = settings.mode
 
@@ -1027,6 +1037,28 @@ def take_photo(settings: PhotoSettings):
             finally:
                 restore_live_view(current_exposure)
 
+            # Only one overlay per capture, including HDR. The camera has already
+            # returned to its normal live configuration before PNG generation.
+            if lines or settings.fov_value is not None:
+                try:
+                    if aeb_enabled:
+                        base = f"{timestamp}-{safe_name}"
+                        source = PHOTO_DIR / result["filenames"][0]
+                    else:
+                        source = PHOTO_DIR / result["filename"]
+                        base = source.stem
+                    overlay_path = get_unique_photo_path(f"{base}-overlay.png")
+                    with Image.open(source) as original:
+                        size = original.size
+                    save_overlay(overlay_path, size, lines, settings.fov_value,
+                                 settings.fov_unit, metadata.get("ScalerCrop"),
+                                 captured_metadata.get("ScalerCrop"))
+                    result["overlay_filename"] = overlay_path.name
+                except Exception as exc:
+                    # The photographs are already saved; an overlay failure must
+                    # not turn a successful exposure into a failed capture.
+                    result["overlay_error"] = str(exc)
+
         set_capture_status(
             active=False,
             state="complete",
@@ -1054,7 +1086,8 @@ def list_files():
     PHOTO_DIR.mkdir(parents=True, exist_ok=True)
 
     files = []
-    for photo_path in sorted(PHOTO_DIR.glob("*.jpg"), reverse=True):
+    for photo_path in sorted((path for path in PHOTO_DIR.iterdir()
+                              if path.is_file() and path.suffix.lower() in {".jpg", ".png"}), reverse=True):
         stat = photo_path.stat()
         files.append({
             "name": photo_path.name,
@@ -1074,7 +1107,7 @@ def download_file(filename: str):
 
     return FileResponse(
         path=photo_path,
-        media_type="image/jpeg",
+        media_type="image/png" if photo_path.suffix.lower() == ".png" else "image/jpeg",
         filename=photo_path.name,
     )
 
