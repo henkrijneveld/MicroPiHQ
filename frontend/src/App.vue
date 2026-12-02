@@ -342,6 +342,24 @@ async function runCameraControl(action) {
   }
 }
 
+function captureMeasurementLines() {
+  const lines = {}
+  try {
+    const stored = JSON.parse(sessionStorage.getItem('micropihq-liveview-measurements') || 'null')
+    for (const colour of ['red', 'blue']) {
+      const line = stored?.[colour]
+      if (!line) continue
+      const points = [line.a, line.b].map(point => [point?.x, point?.y])
+      if (points.flat().every(value => Number.isFinite(value) && value >= 0 && value <= 1)) {
+        lines[colour] = points
+      }
+    }
+  } catch (_) {
+    // Capture is still available if session storage is disabled.
+  }
+  return lines
+}
+
 async function takePhoto() {
   photoError.value = null
   const fov = parseFovValue()
@@ -367,6 +385,7 @@ async function takePhoto() {
         mode: captureMode.value,
         fov_value: fov,
         fov_unit: fov == null ? null : fovUnit.value,
+        measurement_lines: captureMeasurementLines(),
       }),
     })
 
@@ -376,6 +395,11 @@ async function takePhoto() {
 
     const result = await response.json()
     lastSavedFiles.value = result.aeb ? result.filenames : [result.filename]
+    if (result.overlay_filename) lastSavedFiles.value.push(result.overlay_filename)
+    if (result.overlay_error) {
+      photoError.value = t('capture.overlayFailed') + ': ' + result.overlay_error
+        + ' · ' + t('capture.saved') + ' ' + lastSavedFiles.value.join(' · ')
+    }
   } catch (exc) {
     photoError.value = exc.message
   } finally {
