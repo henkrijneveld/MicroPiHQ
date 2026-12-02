@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { language, t } from '../translations.js'
+import LiveviewNote from './LiveviewNote.vue'
 
 const props = defineProps({
   image: { type: Object, default: null },
@@ -289,6 +290,8 @@ function stopPanel(event) {
       </g>
     </template>
   </svg>
+
+  <LiveviewNote v-if="ready" :geometry="geometry" :flip="flip" />
 
   <aside ref="panel" class="measurement-panel"
     :style="panelPosition ? { left: panelPosition.x + 'px', top: panelPosition.y + 'px' } : null"
