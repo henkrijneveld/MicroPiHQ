@@ -6,7 +6,11 @@ focus_dir="${timestamp}-focusstack"
 
 shopt -s nullglob
 
-aeb_inputs=( "${timestamp}-"*-AEB-*.jpg )
+aeb_inputs=()
+for input in "${timestamp}-"*-AEB-*.jpg; do
+    case "$input" in *-measured.jpg) continue ;; esac
+    aeb_inputs+=( "$input" )
+done
 single_inputs=( "${timestamp}-"*.jpg )
 
 if [ "${#aeb_inputs[@]}" -eq 0 ] && [ "${#single_inputs[@]}" -eq 0 ]; then
@@ -93,7 +97,12 @@ copy_stack_item() {
 
 process_series() {
     local base="$1"
-    local inputs=( "${base}-AEB-"*.jpg )
+    local inputs=()
+    local input
+    for input in "${base}-AEB-"*.jpg; do
+        case "$input" in *-measured.jpg) continue ;; esac
+        inputs+=( "$input" )
+    done
     local aeb0="${base}-AEB-0.jpg"
     local tif="${base}.tif"
     local jpg="${base}.jpg"
@@ -216,7 +225,7 @@ else
 
     for input in "${single_inputs[@]}"; do
         case "$input" in
-            *-contrast.jpg|*-AEB-*) continue ;;
+            *-contrast.jpg|*-measured.jpg|*-AEB-*) continue ;;
         esac
 
         base="${input%.jpg}"
