@@ -156,6 +156,7 @@ def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=Non
         layer = palette_image((width, height)) if has_footer else image
         draw = ImageDraw.Draw(layer)
         stroke = max(3, round(width * 3 / 1280))
+        radius = max(5, round(width * 6.25 / 1280))
 
         def point(p):
             x, y = p
@@ -165,7 +166,11 @@ def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=Non
             return round(x * (width - 1)), round(y * (height - 1))
 
         for colour, line in lines.items():
-            draw.line((point(line[0]), point(line[1])), fill=RED if colour == "red" else BLUE, width=stroke)
+            start, end = point(line[0]), point(line[1])
+            ink = RED if colour == "red" else BLUE
+            draw.line((start, end), fill=ink, width=stroke)
+            for x, y in (start, end):
+                draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=ink)
         if has_footer:
             image.paste(layer, (left, 0))
             layer.close()
@@ -185,7 +190,8 @@ def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=Non
         if not calibrated:
             draw.rectangle((0, height, image.width - 1, image.height - 1), fill=WHITE)
         scale_label = "= " + format(step, ".10g") + " " + unit if calibrated else ""
-        label = "  |  ".join(text for text in (scale_label, measurements) if text)
+        fov_label = f"FOV: {fov:.5g} {unit}" if calibrated else ""
+        label = "  |  ".join(text for text in (scale_label, fov_label, measurements) if text)
         y = height + thickness + 2 * gap if calibrated else height + gap
         block = max(thickness, font_size) if not calibrated else thickness
         legend(draw, image, gap, y, block, font_size, label, calibrated)
