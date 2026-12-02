@@ -130,7 +130,7 @@ function stopDrag(event) {
         :aria-label="t('measurement.clear') + ': ' + t('measurement.note')"
         @pointerdown.stop @click="note.text = ''">×</button>
     </div>
-    <div ref="body" class="note-body">
+    <div ref="body" class="note-body" :class="{ 'note-empty': !note.text }">
       <div class="note-mirror" aria-hidden="true">{{ note.text || t('measurement.note') }}&#8203;</div>
       <textarea v-model="note.text" rows="1" maxlength="1000" spellcheck="false"
         :placeholder="t('measurement.note')" :aria-label="t('measurement.note')" />
@@ -153,11 +153,12 @@ function stopDrag(event) {
 .note-header:active { cursor: grabbing; }
 .note-header button { padding: 0 4px; min-height: 18px; font-size: 13px; }
 .note-body {
-  position: relative; display: grid; min-width: 65px; background: white; color: black;
+  position: relative; display: grid; min-width: 0; background: white; color: black;
   max-height: var(--note-max-height); overflow: hidden;
   font: var(--note-font)/1.25 'DejaVu Sans', sans-serif;
   box-sizing: border-box;
 }
+.note-body.note-empty { min-width: 65px; }
 .note-body textarea, .note-mirror {
   grid-area: 1 / 1; font: inherit; letter-spacing: normal;
   padding: var(--note-padding); border: 0; margin: 0; box-sizing: border-box;
