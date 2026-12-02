@@ -47,6 +47,11 @@ if [ ! -f "$ROOT_DIR/resources/mertensall.sh" ]; then
   exit 1
 fi
 
+if [ ! -f "$ROOT_DIR/resources/overlay.sh" ]; then
+  echo "Canonical overlay script is missing: $ROOT_DIR/resources/overlay.sh" >&2
+  exit 1
+fi
+
 if [ ! -f "$ROOT_DIR/frontend/dist/index.html" ]; then
   echo "Frontend build is missing from $ROOT_DIR/frontend/dist." >&2
   exit 1
@@ -74,7 +79,8 @@ echo "Checking Picamera2/libcamera..."
 "$PYTHON" - <<'PY'
 from picamera2 import Picamera2
 import libcamera
-print("Picamera2/libcamera OK")
+from PIL import Image, ImageDraw, ImageFont
+print("Picamera2/libcamera/Pillow OK")
 PY
 
 echo "Stopping existing MicroPiHQ service if present..."
@@ -113,7 +119,7 @@ print("MicroPiHQ Python-dependencies OK")
 PY
 
 chmod +x "$ROOT_DIR/run.sh" "$ROOT_DIR/start.sh" "$ROOT_DIR/stop.sh" "$ROOT_DIR/check-installation.sh"
-chmod 0555 "$ROOT_DIR/resources/mertens.sh" "$ROOT_DIR/resources/mertensall.sh"
+chmod 0555 "$ROOT_DIR/resources/mertens.sh" "$ROOT_DIR/resources/mertensall.sh" "$ROOT_DIR/resources/overlay.sh"
 
 SYSTEMCTL="$(command -v systemctl)"
 SERVICE_TMP="$(mktemp)"
