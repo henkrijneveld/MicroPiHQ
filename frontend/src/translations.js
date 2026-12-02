@@ -57,7 +57,7 @@ export const translations = {
     'liveview.back': 'Terug naar Camera',
     'liveview.fullscreenHint': 'F11: volledig scherm',
     'measurement.title': 'Metingen',
-    'measurement.pan': 'Verschuiven',
+    'measurement.pan': 'Schuiven',
     'measurement.red': 'Rood',
     'measurement.blue': 'Blauw',
     'measurement.angle': 'Hoek',
