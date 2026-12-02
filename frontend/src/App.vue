@@ -2,11 +2,14 @@
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import NumberStepper from './components/NumberStepper.vue'
 import RgbHistogram from './components/RgbHistogram.vue'
+import LiveviewMeasurements from './components/LiveviewMeasurements.vue'
 import mannetjeUrl from '../mannetje.png'
 import { language, setLanguage, t } from './translations.js'
 
 const currentPage = ref(window.location.hash === '#files' ? 'files' : window.location.hash === '#liveview' ? 'liveview' : 'camera')
 const liveviewPanel = ref(null)
+const liveviewImage = ref(null)
+const measurementMode = ref('pan')
 const liveviewMode = ref('width')
 const liveviewOffset = ref({ x: 0, y: 0 })
 let liveviewDragStart = null
@@ -59,8 +62,20 @@ const saturationError = ref(null)
 const photoBusy = ref(false)
 const photoError = ref(null)
 const photoName = ref('microscope')
-const fovValue = ref('')
-const fovUnit = ref('mm')
+function initialFov() {
+  try {
+    const stored = JSON.parse(sessionStorage.getItem('micropihq-capture-settings') || 'null')
+    return {
+      value: typeof stored?.fovValue === 'string' ? stored.fovValue : '',
+      unit: ['µm', 'mm', 'cm'].includes(stored?.fovUnit) ? stored.fovUnit : 'mm',
+    }
+  } catch (_) {
+    return { value: '', unit: 'mm' }
+  }
+}
+const storedFov = initialFov()
+const fovValue = ref(storedFov.value)
+const fovUnit = ref(storedFov.unit)
 const captureMode = ref('single')
 const photoProgress = ref(null)
 const lastSavedFiles = ref([])
@@ -181,7 +196,7 @@ function setLiveviewMode(mode) {
 }
 
 function startLiveviewDrag(event) {
-  if (event.button !== 0 || !status.value?.camera?.connected) return
+  if (measurementMode.value !== 'pan' || event.button !== 0 || !status.value?.camera?.connected) return
   liveviewDragStart = { x: event.clientX, y: event.clientY, xOffset: liveviewOffset.value.x, yOffset: liveviewOffset.value.y }
   event.currentTarget.setPointerCapture(event.pointerId)
 }
@@ -490,7 +505,7 @@ async function loadExposure() {
 
 async function loadPreviewResolution() {
   if (
-    currentPage.value !== 'camera'
+    !['camera', 'liveview'].includes(currentPage.value)
     || photoBusy.value
     || cameraControlBusy.value
     || shuttingDown.value
@@ -885,7 +900,12 @@ async function handlePageChange() {
 
   if (currentPage.value === 'liveview') {
     stopCameraPolling()
-    if (!status.value) await loadCameraPage()
+    try {
+      if (!status.value) await loadCameraPage()
+      else await loadPreviewResolution()
+    } catch (exc) {
+      previewResolutionError.value = exc.message
+    }
     return
   }
 
@@ -917,11 +937,15 @@ onUnmounted(() => {
     <div class="liveview-image-area"
       @pointerdown="startLiveviewDrag" @pointermove="moveLiveviewDrag"
       @pointerup="endLiveviewDrag" @pointercancel="endLiveviewDrag" @lostpointercapture="endLiveviewDrag">
-      <img v-if="status?.camera?.connected" class="liveview-image"
+      <img v-if="status?.camera?.connected" ref="liveviewImage" class="liveview-image"
         :class="'liveview-' + liveviewMode"
         :style="{ transform: `translate(calc(-50% + ${liveviewOffset.x}px), calc(-50% + ${liveviewOffset.y}px)) scale(${previewFlip.includes('h') ? -1 : 1}, ${previewFlip.includes('v') ? -1 : 1})` }"
         :src="`/api/stream?view=${previewStreamVersion}`" :alt="t('aria.liveCameraImage')" draggable="false">
       <p v-else class="liveview-error">{{ status?.camera?.error || t('status.cameraNotConnected') }}</p>
+      <LiveviewMeasurements v-if="status?.camera?.connected" v-model:mode="measurementMode"
+        :image="liveviewImage" :size="previewResolution?.size ?? null"
+        :fit="liveviewMode" :offset="liveviewOffset" :flip="previewFlip"
+        :fov="parseFovValue()" :unit="fovUnit" />
     </div>
     <div v-if="status?.camera?.connected" class="preview-flip-controls" role="group" :aria-label="t('preview.flip')">
       <button type="button" :class="{ 'active-choice': previewFlip.includes('h') }" :aria-pressed="previewFlip.includes('h')" :title="t('preview.flipHorizontal')" @click="togglePreviewFlip('h')">{{ t('preview.horizontal') }}</button>
