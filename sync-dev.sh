@@ -38,7 +38,7 @@ echo "Building frontend..."
 npm --prefix frontend run build
 
 echo "Preparing deploy directory on $PI_HOST..."
-ssh "$PI_HOST" "mkdir -p ~/$DEPLOY_DIR/backend ~/$DEPLOY_DIR/frontend/dist"
+ssh "$PI_HOST" "mkdir -p ~/$DEPLOY_DIR/backend ~/$DEPLOY_DIR/frontend/dist ~/$DEPLOY_DIR/photos"
 
 echo "Deploying backend..."
 rsync -az --delete \
@@ -58,6 +58,11 @@ if [ -f "$ENV_FILE" ]; then
     "$ENV_FILE" \
     "$PI_HOST:~/$DEPLOY_DIR/.env.local"
 fi
+
+echo "Deploying measurement overlay helper..."
+rsync -az --chmod=F555 \
+  release/resources/overlay.sh \
+  "$PI_HOST:~/$DEPLOY_DIR/photos/overlay.sh"
 
 echo "Deploying start, stop and installation scripts..."
 rsync -az \
