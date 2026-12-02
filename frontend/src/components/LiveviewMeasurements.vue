@@ -342,6 +342,7 @@ function stopPanel(event) {
 .measurement-title { font-weight: bold; cursor: grab; padding: 3px 2px 6px; touch-action: none; }
 .measurement-title:active { cursor: grabbing; }
 .measurement-buttons, .measurement-footer { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+.measurement-buttons { margin-bottom: 5px; }
 .measurement-buttons button { flex: 1 1 auto; min-width: 0; }
 .measurement-panel button {
   color: #111; background: #f1f1f1; border: 2px solid #777; border-radius: 4px;
