@@ -130,9 +130,9 @@ FOV is the physical width of the entire camera image. It is stored in the EXIF m
 
 ## Measurements and export
 
-Two measurement lines can be drawn in the full-screen Live view. Taking a photograph with measurement lines and/or a valid FOV automatically creates one separate `-overlay.png` file, including for an HDR series. When FOV is set, horizontal and vertical black-and-white scales are placed outside the original image. Each block represents the distance indicated in the legend. Without FOV, the PNG contains only the lines. The original photographs remain unchanged.
+Two measurement lines can be drawn in the full-screen Live view. Taking a photograph with measurement lines and/or a valid FOV automatically creates one separate `-overlay.png` file, including for an HDR series. When FOV is set, horizontal and vertical black-and-white scales are placed outside the original image. Each block represents the distance indicated in the legend. When measurement lines are present, the legend also reports their lengths, angle and red/blue ratio (percentage). Without FOV, lengths are given in preview pixels and the scale bars are omitted. The original photographs remain unchanged.
 
-Use *overlay.sh* in the photos directory: `./overlay.sh photo.jpg`. It uses `photo-overlay.png` and creates `photo-measured.png` without resizing the original image. For another capture or a processed HDR or stack result of the same dimensions, use `./overlay.sh result.tif photo-overlay.png`. The script requires ImageMagick 7 (`magick`) and refuses to overwrite an existing output file. Apply the overlay only after any HDR and focus-stack processing.
+Use *overlay.sh* in the photos directory: `./overlay.sh photo.jpg`. It uses `photo-overlay.png` and creates `photo-measured.jpg` (JPEG quality 90) without resizing the original image. For lossless output, explicitly specify a PNG filename as the third argument. For another capture or a processed HDR or stack result of the same dimensions, use `./overlay.sh result.tif photo-overlay.png`. The script requires ImageMagick 7 (`magick`) and refuses to overwrite an existing output file. Apply the overlay only after any HDR and focus-stack processing.
 
 ## White balance
 
