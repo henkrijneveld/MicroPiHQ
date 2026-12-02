@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { language, t } from '../translations.js'
 import LiveviewNote from './LiveviewNote.vue'
 
@@ -13,7 +13,7 @@ const props = defineProps({
   unit: { type: String, required: true },
   mode: { type: String, default: 'pan' },
 })
-const emit = defineEmits(['update:mode'])
+const emit = defineEmits(['update:mode', 'calibrate'])
 const storageKey = 'micropihq-liveview-measurements'
 const colours = ['red', 'blue']
 const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value))
@@ -37,6 +37,11 @@ function loadLines() {
 }
 
 const lines = ref(loadLines())
+const calibrationOpen = ref(false)
+const referenceLength = ref('')
+const referenceUnit = ref(props.unit)
+const activeMode = computed(() => calibrationOpen.value ? 'green' : props.mode)
+const visibleColours = computed(() => calibrationOpen.value ? [...colours, 'green'] : colours)
 const geometry = ref(null)
 const panel = ref(null)
 const panelPosition = ref(null)
@@ -46,7 +51,7 @@ let resizeObserver = null
 
 function saveLines() {
   try {
-    sessionStorage.setItem(storageKey, JSON.stringify(lines.value))
+    sessionStorage.setItem(storageKey, JSON.stringify({ red: lines.value.red, blue: lines.value.blue }))
   } catch (_) {
     // Keep measurements in memory while this view is open.
   }
@@ -128,8 +133,8 @@ function distanceToLine(point, line, rect) {
 }
 
 function startLine(event) {
-  const colour = props.mode
-  if (!ready.value || !colours.includes(colour) || !event.isPrimary || event.button !== 0 || lineDrag) return
+  const colour = activeMode.value
+  if (!ready.value || !visibleColours.value.includes(colour) || !event.isPrimary || event.button !== 0 || lineDrag) return
   const rect = event.currentTarget.getBoundingClientRect()
   const point = eventPoint(event, rect)
   const original = lines.value[colour]
@@ -177,7 +182,7 @@ function finishLine(event, cancelled = false) {
     lines.value[colour] = original
   }
   lineDrag = null
-  saveLines()
+  if (colour !== 'green') saveLines()
 }
 
 function clearLine(colour) {
@@ -188,7 +193,8 @@ function clearLine(colour) {
 
 function clearAll() {
   if (lineDrag) return
-  lines.value = { red: null, blue: null }
+  lines.value.red = null
+  lines.value.blue = null
   saveLines()
 }
 
@@ -207,6 +213,32 @@ function pixelLength(line) {
 
 const redPixels = computed(() => pixelLength(lines.value.red))
 const bluePixels = computed(() => pixelLength(lines.value.blue))
+const calibrationFov = computed(() => {
+  const length = Number(referenceLength.value.trim().replace(',', '.'))
+  const pixels = pixelLength(lines.value.green)
+  if (!ready.value || !(pixels > 0) || !Number.isFinite(length) || length <= 0) return null
+  const result = length * width.value / pixels
+  return Number.isFinite(result) && result > 0 ? Number(result.toPrecision(8)) : null
+})
+
+function toggleCalibration() {
+  if (lineDrag) return
+  if (calibrationOpen.value) {
+    if (calibrationFov.value !== null) {
+      emit('calibrate', { value: calibrationFov.value, unit: referenceUnit.value })
+    }
+    calibrationOpen.value = false
+    delete lines.value.green
+  } else {
+    if (!ready.value) return
+    referenceLength.value = ''
+    referenceUnit.value = props.unit
+    // Start with a visible, draggable line. Its coordinates are never persisted.
+    lines.value.green = { a: { x: 0.25, y: 0.5 }, b: { x: 0.75, y: 0.5 } }
+    calibrationOpen.value = true
+  }
+  nextTick(clampPanel)
+}
 const ratio = computed(() => redPixels.value !== null && bluePixels.value > 0
   ? 100 * redPixels.value / bluePixels.value : null)
 
@@ -274,14 +306,14 @@ function stopPanel(event) {
 
 <template>
   <svg v-if="ready" class="measurement-svg"
-    :class="{ 'is-measuring': mode !== 'pan' }"
+    :class="{ 'is-measuring': activeMode !== 'pan' }"
     :style="svgStyle" :viewBox="'0 0 ' + width + ' ' + height"
     preserveAspectRatio="none" aria-hidden="true"
     @pointerdown.stop="startLine" @pointermove.stop="moveLine"
     @pointerup.stop="finishLine($event)" @pointercancel.stop="finishLine($event, true)"
     @lostpointercapture.stop="finishLine($event, true)">
-    <template v-for="colour in colours" :key="colour">
-      <g v-if="lines[colour]" :class="['measurement-' + colour, { 'inactive-handles': mode !== colour }]">
+    <template v-for="colour in visibleColours" :key="colour">
+      <g v-if="lines[colour]" :class="['measurement-' + colour, { 'inactive-handles': activeMode !== colour }]">
         <line :x1="displayPoint(lines[colour].a).x" :y1="displayPoint(lines[colour].a).y"
           :x2="displayPoint(lines[colour].b).x" :y2="displayPoint(lines[colour].b).y" />
         <circle v-for="endpoint in ['a', 'b']" :key="endpoint"
@@ -302,8 +334,8 @@ function stopPanel(event) {
     </div>
     <div class="measurement-buttons" role="group" :aria-label="t('measurement.title')">
       <button v-for="choice in ['pan', ...colours]" :key="choice" type="button"
-        :class="'mode-' + choice" :aria-pressed="mode === choice"
-        :disabled="choice !== 'pan' && !ready" @click="emit('update:mode', choice)">
+        :class="'mode-' + choice" :aria-pressed="activeMode === choice"
+        :disabled="calibrationOpen || (choice !== 'pan' && !ready)" @click="emit('update:mode', choice)">
         {{ t('measurement.' + choice) }}
       </button>
     </div>
@@ -325,6 +357,27 @@ function stopPanel(event) {
       <span :title="calibrated ? 'FOV: ' + formatNumber(fov, { maximumSignificantDigits: 5 }) + ' ' + unit : t('measurement.noFov')">{{ calibrated ? 'FOV: ' + formatNumber(fov, { maximumSignificantDigits: 5 }) + ' ' + unit : t('measurement.noFov') }}</span>
       <button type="button" :disabled="!lines.red && !lines.blue" @click="clearAll">{{ t('measurement.clearAll') }}</button>
     </div>
+    <div class="calibration-panel">
+      <div class="calibration-heading">
+        <span>{{ t('measurement.calibration') }}</span>
+        <button type="button" class="cal-button" :aria-pressed="calibrationOpen"
+          :disabled="!calibrationOpen && !ready" @click="toggleCalibration">Cal</button>
+      </div>
+      <template v-if="calibrationOpen">
+        <label for="calibration-distance">{{ t('measurement.referenceLength') }}</label>
+        <div class="calibration-input">
+          <input id="calibration-distance" v-model="referenceLength" type="text"
+            inputmode="decimal" autocomplete="off" />
+          <select v-model="referenceUnit" :aria-label="t('measurement.referenceUnit')">
+            <option v-for="choice in ['µm', 'mm', 'cm']" :key="choice" :value="choice">{{ choice }}</option>
+          </select>
+        </div>
+        <div class="calibration-result">
+          FOV: {{ calibrationFov === null ? '—' : formatNumber(calibrationFov, { maximumSignificantDigits: 5 }) + ' ' + referenceUnit }}
+        </div>
+        <small>{{ t('measurement.calibrationHint') }}</small>
+      </template>
+    </div>
   </aside>
 </template>
 
@@ -333,6 +386,7 @@ function stopPanel(event) {
 .measurement-svg.is-measuring { pointer-events: auto; cursor: crosshair; touch-action: none; }
 .measurement-red { color: #ff3030; }
 .measurement-blue { color: #397dff; }
+.measurement-green { color: #00e640; }
 .measurement-svg line { stroke: currentColor; stroke-width: 3; vector-effect: non-scaling-stroke; }
 .measurement-svg circle { fill: currentColor; stroke: white; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .measurement-svg .inactive-handles circle { fill: #999; }
@@ -365,5 +419,14 @@ function stopPanel(event) {
 .measurement-footer { justify-content: space-between; margin-top: 4px; }
 .measurement-footer > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .measurement-footer button { flex-shrink: 0; }
+.calibration-panel { border-top: 1px solid #888; margin-top: 6px; padding-top: 5px; }
+.calibration-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.calibration-heading span { color: #7aff99; }
+.measurement-panel .cal-button[aria-pressed='true'] { background: #d6ffe0; color: #006920; border-color: #00a82e; }
+.calibration-panel label { display: block; margin: 4px 0 2px; }
+.calibration-input { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
+.calibration-input input, .calibration-input select { min-width: 0; width: 100%; font: inherit; box-sizing: border-box; color: #111; background: white; }
+.calibration-result { margin: 5px 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calibration-panel small { font-size: 0.75rem; }
 @media (max-width: 740px) { .measurement-panel { top: 92px; } }
 </style>
