@@ -125,6 +125,7 @@ export const translations = {
     'capture.saved': 'Opgeslagen:',
     'capture.ready': 'Gereed',
     'capture.fovPositive': 'FOV moet een positief getal zijn',
+    'capture.overlayFailed': 'Meetlaag niet opgeslagen',
 
     'focus.label': 'Focus stacking',
 
@@ -233,6 +234,7 @@ export const translations = {
     'capture.saved': 'Saved:',
     'capture.ready': 'Ready',
     'capture.fovPositive': 'FOV must be a positive number',
+    'capture.overlayFailed': 'Measurement overlay not saved',
 
     'focus.label': 'Focus stacking',
 
