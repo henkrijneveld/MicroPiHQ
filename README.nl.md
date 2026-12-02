@@ -60,7 +60,7 @@ Upgraden kan door de nieuwe versie te downloaden, over de bestaande installatie 
 
 Een apart **nabewerkingsscript** om de HDR-brackets en de stack foto's automatisch in batch te verwerken. Dit kan op een andere machine worden gedaan. De Pi is daar minder geschikt voor.
 
-Ingave **Field Of View** (handmatig)
+Ingave **Field Of View** (handmatig of via kalibratie in Liveview)
 
 **Automatische belichting** (met of zonder correctie) in twee modes: zowel analoge versterker en sluitertijd zijn variabel, of alleen de sluitertijd en de versterking altijd op een lage waarde (2x). dit laatste reduceert de ruis. Daarnaast een **handmatige belichting**. De preview window kan bij 15 fps geen langere sluitertijden dan 66 ms aan. Voor langere sluitertijden in de preview moet 5 fps worden gekozen. Er is op dit moment een beperking tot een max sluitertijd van 120 ms in het preview window bij automatische belichting. De ISO-waarde, die in fotografie wordt gebruikt, is ruwwege gelijk aan 100x de analoge versterking. Dus 2x betekent een ISO van 200.
 
@@ -131,6 +131,8 @@ De Pi kent voor de belichting twee instellingen. De sluitertijd in milliseconden
 ## Field of view
 
 FOV is de werkelijke breedte van het volledige camerabeeld. Deze waarde wordt opgeslagen in de EXIF-metadata en gebruikt voor metingen en schaalbalken. Het *mertens.sh* script kopieert deze waarde naar de gegenereerde afbeeldingen.
+
+Kalibreren kan in de grote Liveview. Zet **Cal** aan, plaats de groene lijn over een bekende afstand (bijvoorbeeld op een objectmicrometer) en vul de afstand en eenheid in. De berekende FOV wordt getoond. Zet **Cal** weer uit om een geldige FOV over te nemen in het bestaande FOV-veld. De groene lijn verdwijnt en wordt niet opgeslagen of geëxporteerd. De rode en blauwe meetlijnen blijven ongewijzigd. Zonder geldige afstand blijft de eerdere FOV behouden.
 
 ## Metingen en export
 
