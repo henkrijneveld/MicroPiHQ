@@ -182,11 +182,12 @@ function aebValue(filename) {
 }
 
 function latestCapture(files) {
-  if (!files.length) {
+  const photos = files.filter(file => /\.jpg$/i.test(file.name))
+  if (!photos.length) {
     return []
   }
 
-  const sorted = [...files].sort((left, right) => (
+  const sorted = photos.sort((left, right) => (
     new Date(right.modified).getTime() - new Date(left.modified).getTime()
   ))
 
