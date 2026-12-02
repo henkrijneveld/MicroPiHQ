@@ -18,6 +18,7 @@ import piexif.helper
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from libcamera import Transform
 from picamera2 import Picamera2
 from picamera2.encoders import MJPEGEncoder
 from picamera2.outputs import FileOutput
@@ -207,6 +208,8 @@ class PhotoSettings(BaseModel):
     fov_unit: str | None = None
     measurement_lines: dict[str, tuple[tuple[float, float], tuple[float, float]]] | None = None
     measurement_note: MeasurementNote | None = None
+    flip_horizontal: bool = False
+    flip_vertical: bool = False
 
 
 class WhiteBalanceSettings(BaseModel):
@@ -926,6 +929,7 @@ def take_photo(settings: PhotoSettings):
 
             still_config = picam2.create_still_configuration(
                 controls=still_controls,
+                transform=Transform(hflip=settings.flip_horizontal, vflip=settings.flip_vertical),
             )
 
             picam2.stop_encoder()
@@ -1076,7 +1080,9 @@ def take_photo(settings: PhotoSettings):
                                  settings.fov_unit, metadata.get("ScalerCrop"),
                                  captured_metadata.get("ScalerCrop"),
                                  preview_size=LIVE_SIZE,
-                                 note=note.model_dump() if note else None)
+                                 note=note.model_dump() if note else None,
+                                 flip_horizontal=settings.flip_horizontal,
+                                 flip_vertical=settings.flip_vertical)
                     result["overlay_filename"] = overlay_path.name
                 except Exception as exc:
                     # The photographs are already saved; an overlay failure must
