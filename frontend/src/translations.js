@@ -82,6 +82,7 @@ export const translations = {
     'common.refresh': 'Verversen',
     'common.refreshing': 'Verversen...',
     'common.download': 'Download',
+    'common.open': 'Open',
 
     'status.shuttingDown': 'Pi wordt afgesloten',
     'status.shutdownWait': 'Wacht tot de Pi volledig uit is voordat de voeding wordt losgenomen.',
@@ -191,6 +192,7 @@ export const translations = {
     'common.refresh': 'Refresh',
     'common.refreshing': 'Refreshing...',
     'common.download': 'Download',
+    'common.open': 'Open',
 
     'status.shuttingDown': 'Pi is shutting down',
     'status.shutdownWait': 'Wait until the Pi is fully shut down before disconnecting the power.',
