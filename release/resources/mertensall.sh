@@ -29,6 +29,7 @@ declare -A seen=()
 timestamps=()
 
 for jpg in *.jpg; do
+    [[ $jpg == *-measured.jpg ]] && continue
     if [[ $jpg =~ ^([0-9]{6}-[0-9]{6})-.+-AEB-.+[.]jpg$ ]]; then
         timestamp="${BASH_REMATCH[1]}"
     elif [[ $jpg != *-contrast.jpg && $jpg != *-AEB-* && $jpg =~ ^([0-9]{6}-[0-9]{6})-[0-9]+-.+[.]jpg$ ]]; then
