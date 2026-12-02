@@ -126,7 +126,13 @@ The Pi has two exposure settings: shutter speed in milliseconds and analogue gai
 
 ## Field of view
 
-MicroPiHQ uses this value only to record the field of view as a parameter in the EXIF metadata. The *mertens.sh* script also copies it to the generated images.
+FOV is the physical width of the entire camera image. It is stored in the EXIF metadata and used for measurements and scale bars. The *mertens.sh* script also copies it to the generated images.
+
+## Measurements and export
+
+Two measurement lines can be drawn in the full-screen Live view. Taking a photograph with measurement lines and/or a valid FOV automatically creates one separate `-overlay.png` file, including for an HDR series. When FOV is set, horizontal and vertical black-and-white scales are placed outside the original image. Each block represents the distance indicated in the legend. Without FOV, the PNG contains only the lines. The original photographs remain unchanged.
+
+Use *overlay.sh* in the photos directory: `./overlay.sh photo.jpg`. It uses `photo-overlay.png` and creates `photo-measured.png` without resizing the original image. For another capture or a processed HDR or stack result of the same dimensions, use `./overlay.sh result.tif photo-overlay.png`. The script requires ImageMagick 7 (`magick`) and refuses to overwrite an existing output file. Apply the overlay only after any HDR and focus-stack processing.
 
 ## White balance
 
