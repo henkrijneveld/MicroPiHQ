@@ -70,9 +70,11 @@ Ingave **Field Of View** (handmatig)
 
 **Witbalans**. Kan zowel automatisch als handmatig. de praktijk leert dat handmatig bijna altijd noodzakelijk is bij microscoopgebruik. De knop setWB maakt de groen, rood en blauwintensiteiten gelijk. Leg daarvoor een wit vlak voor de camera zodat de juiste witbalans wordt ingesteld. Instellen van de **rood- en de blauwversterkingsfactor**.
 
-**Fullscreen liveview**: naast de camera de liveview. Hier wordt het live microscoopbeeld getoond 
+**Fullscreen liveview**: naast de camera de liveview. Hier wordt het live microscoopbeeld getoond.
 
-Linksboven een bestanden tab. Dit is een heel **rudimentaire filebrowser** waar beeldbestanden zijn te downloaden. De software gaat ervan uit de bij normaal gebruik via een terminal of SFTP de photos directory wordt benaderd. Gebruik SFTP vereist dat op de Pi SSH is ingeschakeld.
+**Afstand meten (in Liveview) en exporteren naar bestand**, met schaalbalken, hoeken, verhoudingen en een vrij te plaatsen tekstvlak.
+
+Linksboven een bestanden tab. Dit is een heel **rudimentaire filebrowser** waar JPEG-afbeeldingen in een nieuw browsertabblad kunnen worden geopend en vervolgens gedownload. De software gaat ervan uit de bij normaal gebruik via een terminal of SFTP de photos directory wordt benaderd. Gebruik SFTP vereist dat op de Pi SSH is ingeschakeld.
 
 Dan een tab **toon laatste foto**. Alle afbeeldingen / brackets van de laatste foto worden getoond om een indruk te geven
 
@@ -132,7 +134,7 @@ FOV is de werkelijke breedte van het volledige camerabeeld. Deze waarde wordt op
 
 ## Metingen en export
 
-In de grote Liveview kunnen twee lijnen worden getekend. Bij een foto-opname met meetlijnen en/of een ingevulde FOV wordt automatisch één afzonderlijk `-overlay.png`-bestand gemaakt, ook bij een HDR-serie. Met FOV staan de horizontale en verticale zwart-witte schalen buiten het originele beeld. Elk blok stelt de in de legenda aangegeven afstand voor. Bij meetlijnen bevat de legenda ook de lengtes, hoek en verhouding rood/blauw (in procenten). Zonder FOV worden lengtes in previewpixels vermeld en ontbreken de schalen. De oorspronkelijke foto's blijven ongewijzigd.
+In de grote Liveview kunnen twee lijnen worden getekend. Bij een foto-opname met meetlijnen, een ingevulde FOV en/of tekst wordt automatisch één afzonderlijk `-overlay.png`-bestand gemaakt, ook bij een HDR-serie. Met FOV staan de horizontale en verticale zwart-witte schalen buiten het originele beeld. Elk blok stelt de in de legenda aangegeven afstand voor. Bij meetlijnen bevat de legenda ook de lengtes, hoek en verhouding rood/blauw (in procenten). Zonder FOV worden lengtes in previewpixels vermeld en ontbreken de schalen. Een optioneel versleepbaar tekstvlak groeit mee met de tekst en wordt op dezelfde beeldpositie als wit vlak met zwarte tekst geëxporteerd. De tekst en meetlijnen blijven gedurende de browsersessie bewaard. De oorspronkelijke foto's blijven ongewijzigd.
 
 Gebruik *overlay.sh* in de photos-directory: `./overlay.sh foto.jpg`. Het script gebruikt `foto-overlay.png` en maakt `foto-measured.jpg` (JPEG-kwaliteit 90) zonder het oorspronkelijke beeld te schalen. Voor verliesvrije uitvoer kan expliciet een PNG-bestandsnaam als derde argument worden opgegeven. Voor een andere opname of een verwerkt HDR- of stackresultaat met dezelfde afmetingen: `./overlay.sh resultaat.tif foto-overlay.png`. Het script vereist ImageMagick 7 (`magick`) en weigert een bestaand uitvoerbestand te overschrijven. Voeg de meetlaag pas na eventuele HDR- en stackverwerking toe.
 
