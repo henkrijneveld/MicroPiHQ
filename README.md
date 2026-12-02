@@ -70,7 +70,9 @@ Manual entry of the **Field of View**.
 
 **Full-screen Liveview**: in addition to the Camera tab, there is a Liveview tab showing the live microscope image.
 
-At the top left there is a Files tab. This is a very **basic file browser** for downloading image files. The software assumes that the photos directory will normally be accessed through a terminal or SFTP. SFTP requires SSH to be enabled on the Pi.
+**Distance measurement (in Liveview) and file export**, including scale bars, angles, ratios and a freely positioned text annotation.
+
+At the top left there is a Files tab. This is a very **basic file browser** for opening JPEG images in a new browser tab, from which they can be downloaded. The software assumes that the photos directory will normally be accessed through a terminal or SFTP. SFTP requires SSH to be enabled on the Pi.
 
 There is also a **Last Photo** tab, showing all images / brackets from the most recent shot to give an impression of the result.
 
@@ -130,7 +132,7 @@ FOV is the physical width of the entire camera image. It is stored in the EXIF m
 
 ## Measurements and export
 
-Two measurement lines can be drawn in the full-screen Live view. Taking a photograph with measurement lines and/or a valid FOV automatically creates one separate `-overlay.png` file, including for an HDR series. When FOV is set, horizontal and vertical black-and-white scales are placed outside the original image. Each block represents the distance indicated in the legend. When measurement lines are present, the legend also reports their lengths, angle and red/blue ratio (percentage). Without FOV, lengths are given in preview pixels and the scale bars are omitted. The original photographs remain unchanged.
+Two measurement lines can be drawn in the full-screen Live view. Taking a photograph with measurement lines, a valid FOV and/or text automatically creates one separate `-overlay.png` file, including for an HDR series. When FOV is set, horizontal and vertical black-and-white scales are placed outside the original image. Each block represents the distance indicated in the legend. When measurement lines are present, the legend also reports their lengths, angle and red/blue ratio (percentage). Without FOV, lengths are given in preview pixels and the scale bars are omitted. An optional draggable text box grows with the text and is exported at the same image position as a white rectangle with black text. Text and measurement lines persist for the browser session. The original photographs remain unchanged.
 
 Use *overlay.sh* in the photos directory: `./overlay.sh photo.jpg`. It uses `photo-overlay.png` and creates `photo-measured.jpg` (JPEG quality 90) without resizing the original image. For lossless output, explicitly specify a PNG filename as the third argument. For another capture or a processed HDR or stack result of the same dimensions, use `./overlay.sh result.tif photo-overlay.png`. The script requires ImageMagick 7 (`magick`) and refuses to overwrite an existing output file. Apply the overlay only after any HDR and focus-stack processing.
 
