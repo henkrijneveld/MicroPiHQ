@@ -360,6 +360,18 @@ function captureMeasurementLines() {
   return lines
 }
 
+function captureMeasurementNote() {
+  try {
+    const note = JSON.parse(sessionStorage.getItem('micropihq-liveview-note') || 'null')
+    if (typeof note?.text === 'string' && note.text.trim() && Array.isArray(note.box)) {
+      return { text: note.text, box: note.box, font: note.font, padding: note.padding }
+    }
+  } catch (_) {
+    // Capture is still available if session storage is disabled.
+  }
+  return null
+}
+
 async function takePhoto() {
   photoError.value = null
   const fov = parseFovValue()
@@ -386,6 +398,7 @@ async function takePhoto() {
         fov_value: fov,
         fov_unit: fov == null ? null : fovUnit.value,
         measurement_lines: captureMeasurementLines(),
+        measurement_note: captureMeasurementNote(),
       }),
     })
 
