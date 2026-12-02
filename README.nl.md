@@ -132,7 +132,7 @@ De Pi kent voor de belichting twee instellingen. De sluitertijd in milliseconden
 
 FOV is de werkelijke breedte van het volledige camerabeeld. Deze waarde wordt opgeslagen in de EXIF-metadata en gebruikt voor metingen en schaalbalken. Het *mertens.sh* script kopieert deze waarde naar de gegenereerde afbeeldingen.
 
-Kalibreren kan in de grote Liveview. Zet **Cal** aan, plaats de groene lijn over een bekende afstand (bijvoorbeeld op een objectmicrometer) en vul de afstand en eenheid in. De berekende FOV wordt getoond. Zet **Cal** weer uit om een geldige FOV over te nemen in het bestaande FOV-veld. De groene lijn verdwijnt en wordt niet opgeslagen of geëxporteerd. De rode en blauwe meetlijnen blijven ongewijzigd. Zonder geldige afstand blijft de eerdere FOV behouden.
+Kalibreren kan in de grote Liveview. Zet **Cal** aan, plaats de groene lijn over een bekende afstand (bijvoorbeeld op een objectmicrometer) en vul de afstand en eenheid in. De berekende FOV wordt getoond. Zet **Cal** weer uit om een geldige FOV over te nemen in het bestaande FOV-veld. De groene lijn verdwijnt en wordt niet opgeslagen of geëxporteerd. De rode en blauwe meetlijnen blijven ongewijzigd. Met het kruisje naast **Cal** wordt de kalibratie geannuleerd. Ook zonder geldige afstand blijft de eerdere FOV behouden.
 
 ## Metingen en export
 
