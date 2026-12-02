@@ -3,6 +3,7 @@ import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import NumberStepper from './components/NumberStepper.vue'
 import RgbHistogram from './components/RgbHistogram.vue'
 import LiveviewMeasurements from './components/LiveviewMeasurements.vue'
+import { setCaptureFov } from './capture-session.js'
 import mannetjeUrl from '../mannetje.png'
 import { language, setLanguage, t } from './translations.js'
 
@@ -221,6 +222,12 @@ function showPage(page) {
 
 function updateRgbSample(sample) {
   rgbSample.value = sample
+}
+
+function applyFovCalibration({ value, unit }) {
+  fovValue.value = String(value)
+  fovUnit.value = unit
+  setCaptureFov(value, unit)
 }
 
 function parseFovValue() {
@@ -982,7 +989,7 @@ onUnmounted(() => {
       <LiveviewMeasurements v-if="status?.camera?.connected" v-model:mode="measurementMode"
         :image="liveviewImage" :size="previewResolution?.size ?? null"
         :fit="liveviewMode" :offset="liveviewOffset" :flip="previewFlip"
-        :fov="parseFovValue()" :unit="fovUnit" />
+        :fov="parseFovValue()" :unit="fovUnit" @calibrate="applyFovCalibration" />
     </div>
     <div v-if="status?.camera?.connected" class="preview-flip-controls" role="group" :aria-label="t('preview.flip')">
       <button type="button" :class="{ 'active-choice': previewFlip.includes('h') }" :aria-pressed="previewFlip.includes('h')" :title="t('preview.flipHorizontal')" @click="togglePreviewFlip('h')">{{ t('preview.horizontal') }}</button>
