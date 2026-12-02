@@ -1088,7 +1088,7 @@ def list_files():
 
     files = []
     for photo_path in sorted((path for path in PHOTO_DIR.iterdir()
-                              if path.is_file() and path.suffix.lower() in {".jpg", ".png"}), reverse=True):
+                              if path.is_file() and path.suffix.lower() == ".jpg"), reverse=True):
         stat = photo_path.stat()
         files.append({
             "name": photo_path.name,
@@ -1103,13 +1103,14 @@ def list_files():
 
 
 @app.get("/api/files/{filename}")
-def download_file(filename: str):
+def download_file(filename: str, inline: bool = False):
     photo_path = get_photo_path(filename)
 
     return FileResponse(
         path=photo_path,
         media_type="image/png" if photo_path.suffix.lower() == ".png" else "image/jpeg",
         filename=photo_path.name,
+        content_disposition_type="inline" if inline else "attachment",
     )
 
 
