@@ -46,6 +46,10 @@ def nice_step(field_width):
 
 def draw_ruler(draw, *, start, span, pixels_per_block, thickness, horizontal):
     count = floor(span / pixels_per_block + 1e-9)
+    # Draw a clipped final black block if it starts within the image.
+    # A partial white block blends into the white ruler margin.
+    if count % 2 == 0 and round(count * pixels_per_block) < span:
+        count += 1
     for index in range(count):
         a = round(index * pixels_per_block)
         b = min(span, round((index + 1) * pixels_per_block))
