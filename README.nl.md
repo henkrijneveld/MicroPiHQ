@@ -132,9 +132,9 @@ FOV is de werkelijke breedte van het volledige camerabeeld. Deze waarde wordt op
 
 ## Metingen en export
 
-In de grote Liveview kunnen twee lijnen worden getekend. Bij een foto-opname met meetlijnen en/of een ingevulde FOV wordt automatisch één afzonderlijk `-overlay.png`-bestand gemaakt, ook bij een HDR-serie. Met FOV staan de horizontale en verticale zwart-witte schalen buiten het originele beeld. Elk blok stelt de in de legenda aangegeven afstand voor. Zonder FOV bevat de PNG alleen de lijnen. De oorspronkelijke foto's blijven ongewijzigd.
+In de grote Liveview kunnen twee lijnen worden getekend. Bij een foto-opname met meetlijnen en/of een ingevulde FOV wordt automatisch één afzonderlijk `-overlay.png`-bestand gemaakt, ook bij een HDR-serie. Met FOV staan de horizontale en verticale zwart-witte schalen buiten het originele beeld. Elk blok stelt de in de legenda aangegeven afstand voor. Bij meetlijnen bevat de legenda ook de lengtes, hoek en verhouding rood/blauw (in procenten). Zonder FOV worden lengtes in previewpixels vermeld en ontbreken de schalen. De oorspronkelijke foto's blijven ongewijzigd.
 
-Gebruik *overlay.sh* in de photos-directory: `./overlay.sh foto.jpg`. Het script gebruikt `foto-overlay.png` en maakt `foto-measured.png` zonder het oorspronkelijke beeld te schalen. Voor een andere opname of een verwerkt HDR- of stackresultaat met dezelfde afmetingen: `./overlay.sh resultaat.tif foto-overlay.png`. Het script vereist ImageMagick 7 (`magick`) en weigert een bestaand uitvoerbestand te overschrijven. Voeg de meetlaag pas na eventuele HDR- en stackverwerking toe.
+Gebruik *overlay.sh* in de photos-directory: `./overlay.sh foto.jpg`. Het script gebruikt `foto-overlay.png` en maakt `foto-measured.jpg` (JPEG-kwaliteit 90) zonder het oorspronkelijke beeld te schalen. Voor verliesvrije uitvoer kan expliciet een PNG-bestandsnaam als derde argument worden opgegeven. Voor een andere opname of een verwerkt HDR- of stackresultaat met dezelfde afmetingen: `./overlay.sh resultaat.tif foto-overlay.png`. Het script vereist ImageMagick 7 (`magick`) en weigert een bestaand uitvoerbestand te overschrijven. Voeg de meetlaag pas na eventuele HDR- en stackverwerking toe.
 
 ## Witbalans
 
