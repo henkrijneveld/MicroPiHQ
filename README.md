@@ -58,7 +58,7 @@ To upgrade, download the new version, extract it over the existing installation,
 
 A separate **post-processing script** to batch-process HDR brackets and focus-stack photographs automatically. This can be done on another computer, as the Pi is less suitable for this work.
 
-Manual entry of the **Field of View**.
+Manual entry or Liveview calibration of the **Field of View**.
 
 **Automatic exposure** (with or without compensation) has two modes: either both analogue gain and shutter speed vary automatically, or only the shutter speed varies while the gain stays fixed at a low value (2×). The latter reduces noise. **Manual exposure** is also available. At 15 fps, the preview cannot use shutter speeds longer than 66 ms. Select 5 fps for longer shutter speeds in the preview. Currently, automatic exposure in the preview is limited to a maximum shutter speed of 120 ms. The ISO value used in photography is roughly 100 times the analogue gain, so 2× gain corresponds to approximately ISO 200.
 
@@ -129,6 +129,8 @@ The Pi has two exposure settings: shutter speed in milliseconds and analogue gai
 ## Field of view
 
 FOV is the physical width of the entire camera image. It is stored in the EXIF metadata and used for measurements and scale bars. The *mertens.sh* script also copies it to the generated images.
+
+To calibrate the FOV in the full-screen Liveview, switch **Cal** on, position the green line over a known distance (for example on a stage micrometer), and enter that distance and its unit. The calculated FOV is displayed. Switch **Cal** off to apply a valid result to the existing FOV field. The green line disappears and is neither stored nor exported. The red and blue measurement lines remain unchanged. Without a valid distance, the previous FOV is retained.
 
 ## Measurements and export
 
