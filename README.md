@@ -130,7 +130,7 @@ The Pi has two exposure settings: shutter speed in milliseconds and analogue gai
 
 FOV is the physical width of the entire camera image. It is stored in the EXIF metadata and used for measurements and scale bars. The *mertens.sh* script also copies it to the generated images.
 
-To calibrate the FOV in the full-screen Liveview, switch **Cal** on, position the green line over a known distance (for example on a stage micrometer), and enter that distance and its unit. The calculated FOV is displayed. Switch **Cal** off to apply a valid result to the existing FOV field. The green line disappears and is neither stored nor exported. The red and blue measurement lines remain unchanged. Without a valid distance, the previous FOV is retained.
+To calibrate the FOV in the full-screen Liveview, switch **Cal** on, position the green line over a known distance (for example on a stage micrometer), and enter that distance and its unit. The calculated FOV is displayed. Switch **Cal** off to apply a valid result to the existing FOV field. The green line disappears and is neither stored nor exported. The red and blue measurement lines remain unchanged. Click the cross next to **Cal** to cancel calibration. Without a valid distance, the previous FOV is also retained.
 
 ## Measurements and export
 
