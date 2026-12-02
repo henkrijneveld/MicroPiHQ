@@ -48,6 +48,16 @@ function saveCaptureSettings() {
   )
 }
 
+export function setCaptureFov(value, unit) {
+  captureSettings.fovValue = String(value)
+  captureSettings.fovUnit = unit
+  try {
+    saveCaptureSettings()
+  } catch (_) {
+    // The calibration remains available in memory.
+  }
+}
+
 function setInputValue(input, value) {
   if (!input || input.value === value) {
     return
