@@ -1,6 +1,6 @@
 """Render a transparent, full-resolution measurement overlay after capture."""
 
-from math import floor, isfinite, log10
+from math import acos, degrees, floor, hypot, isfinite, log10
 from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
 
 # A palette needs one byte per pixel, rather than four for RGBA.
@@ -66,11 +66,16 @@ def draw_ruler(draw, *, start, span, pixels_per_block, thickness, horizontal):
         draw.rectangle(box, outline=BLACK)
 
 
-def legend(draw, image, x, y, block, font_size, label):
-    draw.rectangle((x, y, x + block - 1, y + block - 1), fill=BLACK)
-    x += block + max(4, block // 3)
+def legend(draw, image, x, y, block, font_size, label, show_block):
+    if show_block:
+        draw.rectangle((x, y, x + block - 1, y + block - 1), fill=BLACK)
+        x += block + max(4, block // 3)
+    available = image.width - x - max(4, block // 3)
     try:
         font = ImageFont.truetype("DejaVuSans.ttf", font_size)
+        while font_size > 1 and font.getlength(label) > available:
+            font_size = max(1, int(font_size * available / font.getlength(label)))
+            font = ImageFont.truetype("DejaVuSans.ttf", font_size)
         draw.text((x, y + block / 2), label, font=font, fill=BLACK, anchor="lm")
     except OSError:
         # Works on a minimal OS without a system TrueType font.
@@ -80,12 +85,40 @@ def legend(draw, image, x, y, block, font_size, label):
         box = font.getbbox(label)
         mask = Image.new("L", (max(1, box[2] - box[0]), max(1, box[3] - box[1])), 0)
         ImageDraw.Draw(mask).text((-box[0], -box[1]), label, font=font, fill=255)
-        scale = max(1, round(font_size / max(1, mask.height)))
-        mask = mask.resize((mask.width * scale, mask.height * scale), Image.Resampling.NEAREST)
+        scale = min(font_size / max(1, mask.height), available / max(1, mask.width))
+        mask = mask.resize((max(1, round(mask.width * scale)), max(1, round(mask.height * scale))), Image.Resampling.NEAREST)
         image.paste(BLACK, (x, round(y + (block - mask.height) / 2)), mask)
 
 
-def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=None):
+def measurement_label(lines, preview_size, fov, unit):
+    """Report the same lengths, undirected angle and red/blue ratio as Liveview."""
+    width, height = preview_size
+    vectors = {
+        colour: ((line[1][0] - line[0][0]) * width,
+                 (line[1][1] - line[0][1]) * height)
+        for colour, line in lines.items()
+    }
+    lengths = {colour: hypot(*vector) for colour, vector in vectors.items()}
+    parts = []
+    for colour in ("blue", "red"):
+        if colour in lengths:
+            value = lengths[colour]
+            if fov is not None:
+                text = f"{value * fov / width:.4g} {unit}"
+            else:
+                text = f"{value:.1f} px"
+            parts.append(f"{colour.capitalize()}: {text}")
+    if lengths.get("red", 0) > 0 and lengths.get("blue", 0) > 0:
+        a, b = vectors["red"], vectors["blue"]
+        cosine = abs((a[0] * b[0] + a[1] * b[1]) / (lengths["red"] * lengths["blue"]))
+        angle = degrees(acos(min(1, cosine)))
+        ratio = 100 * lengths["red"] / lengths["blue"]
+        parts.extend((f"Angle: {angle:.1f}°", f"Red/Blue: {ratio:.1f}%"))
+    return "  |  ".join(parts)
+
+
+def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=None,
+                 preview_size=None):
     """Place the original, unmirrored photo at the top-right of the PNG.
 
     Line positions are normalized to the preview's unmirrored image.
@@ -101,23 +134,26 @@ def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=Non
         preview = still = None
 
     calibrated = fov is not None
+    measurements = measurement_label(lines, preview_size or size, fov, unit)
+    has_footer = calibrated or bool(measurements)
+    thickness = max(4, round(width * 0.009))
+    gap = max(3, round(thickness * 0.35))
+    font_size = max(12, round(width * 0.012))
     if calibrated:
         # FOV refers to the horizontal extent of the entire preview.
         field_x = fov * still[2] / preview[2] if preview else fov
         field_y = fov * still[3] / preview[2] if preview else fov * height / width
         step = nice_step(field_x)
-        thickness = max(4, round(width * 0.009))
-        gap = max(3, round(thickness * 0.35))
-        font_size = max(12, round(width * 0.012))
         left = thickness + 2 * gap
         bottom = thickness + 3 * gap + max(thickness, font_size) + 2 * gap
     else:
-        left = bottom = 0
+        left = 0
+        bottom = max(thickness, font_size) + 2 * gap if has_footer else 0
 
     image = palette_image((width + left, height + bottom))
     if lines:
         # Drawing separately clips lines at the photo boundary, never over a ruler.
-        layer = palette_image((width, height)) if calibrated else image
+        layer = palette_image((width, height)) if has_footer else image
         draw = ImageDraw.Draw(layer)
         stroke = max(3, round(width * 3 / 1280))
 
@@ -130,7 +166,7 @@ def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=Non
 
         for colour, line in lines.items():
             draw.line((point(line[0]), point(line[1])), fill=RED if colour == "red" else BLUE, width=stroke)
-        if calibrated:
+        if has_footer:
             image.paste(layer, (left, 0))
             layer.close()
 
@@ -143,8 +179,16 @@ def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=Non
                    pixels_per_block=width * step / field_x, thickness=thickness, horizontal=True)
         draw_ruler(draw, start=(gap, height), span=height,
                    pixels_per_block=height * step / field_y, thickness=thickness, horizontal=False)
-        label = "= " + format(step, ".10g") + " " + unit
-        legend(draw, image, gap, height + thickness + 2 * gap, thickness, font_size, label)
+    if has_footer:
+        draw = ImageDraw.Draw(image)
+        # One row, with the scale legend first (if calibrated).
+        if not calibrated:
+            draw.rectangle((0, height, image.width - 1, image.height - 1), fill=WHITE)
+        scale_label = "= " + format(step, ".10g") + " " + unit if calibrated else ""
+        label = "  |  ".join(text for text in (scale_label, measurements) if text)
+        y = height + thickness + 2 * gap if calibrated else height + gap
+        block = max(thickness, font_size) if not calibrated else thickness
+        legend(draw, image, gap, y, block, font_size, label, calibrated)
 
     info = PngImagePlugin.PngInfo()
     info.add_text("micropihq-image-width", str(width))
