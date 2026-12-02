@@ -182,7 +182,7 @@ function aebValue(filename) {
 }
 
 function latestCapture(files) {
-  const photos = files.filter(file => /\.jpg$/i.test(file.name))
+  const photos = files.filter(file => /\.jpg$/i.test(file.name) && !/-measured\.jpg$/i.test(file.name))
   if (!photos.length) {
     return []
   }
