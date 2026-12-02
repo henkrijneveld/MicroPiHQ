@@ -1052,7 +1052,8 @@ def take_photo(settings: PhotoSettings):
                         size = original.size
                     save_overlay(overlay_path, size, lines, settings.fov_value,
                                  settings.fov_unit, metadata.get("ScalerCrop"),
-                                 captured_metadata.get("ScalerCrop"))
+                                 captured_metadata.get("ScalerCrop"),
+                                 preview_size=LIVE_SIZE)
                     result["overlay_filename"] = overlay_path.name
                 except Exception as exc:
                     # The photographs are already saved; an overlay failure must
