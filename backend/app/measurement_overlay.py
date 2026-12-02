@@ -179,7 +179,14 @@ def draw_note(layer, note, point, pixel_scale):
         line_height = max(1, ceil(font_size * 1.25), font.getbbox("Ag")[3] - font.getbbox("Ag")[1])
         if len(rows) * line_height <= available_height or font_size <= 1:
             break
-        font_size = max(1, min(font_size - 1, int(font_size * available_height / (len(rows) * line_height))))
+        # A small font difference can introduce an extra wrapped row. Reduce
+        # gradually rather than immediately shrinking the text by a whole row.
+        font_size = max(1, font_size - max(1, ceil(font_size * 0.05)))
+    # Fit the white background to the actual rendered glyphs, not the browser
+    # font metrics. Keep the original top-left position and equal side padding.
+    text_width = max((font.getbbox(row.rstrip())[2] - font.getbbox(row.rstrip())[0]
+                      for row in rows), default=0)
+    box_width = max(1, min(box_width, ceil(text_width) + 2 * pad))
     # Render the whole box before clipping it at the image boundary.
     box = palette_image((box_width, box_height))
     draw = ImageDraw.Draw(box)
