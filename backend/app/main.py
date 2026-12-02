@@ -192,6 +192,13 @@ class SaturationSettings(BaseModel):
     value: float
 
 
+class MeasurementNote(BaseModel):
+    text: str
+    box: tuple[float, float, float, float]
+    font: float
+    padding: float
+
+
 class PhotoSettings(BaseModel):
     name: str
     mode: str | None = None
@@ -199,6 +206,7 @@ class PhotoSettings(BaseModel):
     fov_value: float | None = None
     fov_unit: str | None = None
     measurement_lines: dict[str, tuple[tuple[float, float], tuple[float, float]]] | None = None
+    measurement_note: MeasurementNote | None = None
 
 
 class WhiteBalanceSettings(BaseModel):
@@ -811,6 +819,20 @@ def take_photo(settings: PhotoSettings):
     ) for colour, line in lines.items()):
         raise HTTPException(status_code=400, detail="Invalid measurement coordinates")
 
+    note = settings.measurement_note
+    if note is not None:
+        x, y, w, h = note.box
+        if (
+            len(note.text) > 1000
+            or not all(isfinite(value) for value in (*note.box, note.font, note.padding))
+            or not (0 <= x <= 1 and 0 <= y <= 1 and 0 < w <= 1 and 0 < h <= 1)
+            or x + w > 1.000001 or y + h > 1.000001
+            or not (0 < note.font <= 1 and 0 <= note.padding <= 1)
+        ):
+            raise HTTPException(status_code=400, detail="Invalid text annotation")
+        if not note.text.strip():
+            note = None
+
     capture_mode = settings.mode
 
     if capture_mode is None:
@@ -1039,7 +1061,7 @@ def take_photo(settings: PhotoSettings):
 
             # Only one overlay per capture, including HDR. The camera has already
             # returned to its normal live configuration before PNG generation.
-            if lines or settings.fov_value is not None:
+            if lines or note or settings.fov_value is not None:
                 try:
                     if aeb_enabled:
                         base = f"{timestamp}-{safe_name}"
@@ -1053,7 +1075,8 @@ def take_photo(settings: PhotoSettings):
                     save_overlay(overlay_path, size, lines, settings.fov_value,
                                  settings.fov_unit, metadata.get("ScalerCrop"),
                                  captured_metadata.get("ScalerCrop"),
-                                 preview_size=LIVE_SIZE)
+                                 preview_size=LIVE_SIZE,
+                                 note=note.model_dump() if note else None)
                     result["overlay_filename"] = overlay_path.name
                 except Exception as exc:
                     # The photographs are already saved; an overlay failure must
