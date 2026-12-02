@@ -157,6 +157,9 @@ def draw_note(layer, note, point, pixel_scale):
     x, y, w, h = note["box"]
     x0, y0 = point((x, y))
     x1, y1 = point((x + w, y + h))
+    # Mirroring reverses corners but must not reverse the text itself.
+    x0, x1 = sorted((x0, x1))
+    y0, y1 = sorted((y0, y1))
     if x1 <= 0 or y1 <= 0 or x0 >= layer.width or y0 >= layer.height:
         return
     box_width = max(1, x1 - x0)
@@ -204,8 +207,8 @@ def draw_note(layer, note, point, pixel_scale):
 
 
 def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=None,
-                 preview_size=None, note=None):
-    """Place the original, unmirrored photo at the top-right of the PNG.
+                 preview_size=None, note=None, flip_horizontal=False, flip_vertical=False):
+    """Place the captured photo at the top-right of the PNG.
 
     Line positions are normalized to the preview's unmirrored image.
     ScalerCrop, when provided by both captures, maps them via sensor coordinates.
@@ -249,6 +252,11 @@ def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=Non
             if preview:
                 x = (preview[0] + x * preview[2] - still[0]) / still[2]
                 y = (preview[1] + y * preview[3] - still[1]) / still[3]
+            # Map sensor coordinates into the orientation of the saved still.
+            if flip_horizontal:
+                x = 1 - x
+            if flip_vertical:
+                y = 1 - y
             return round(x * (width - 1)), round(y * (height - 1))
 
         for colour, line in lines.items():
