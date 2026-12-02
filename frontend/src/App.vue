@@ -169,8 +169,8 @@ function formatAebEv(ev) {
   return `${ev} EV`
 }
 
-function fileDownloadUrl(filename) {
-  return `/api/files/${encodeURIComponent(filename)}`
+function fileOpenUrl(filename) {
+  return `/api/files/${encodeURIComponent(filename)}?inline=true`
 }
 
 async function openLiveview() {
@@ -1451,10 +1451,11 @@ onUnmounted(() => {
             <td>{{ formatFileSize(file.size_bytes) }}</td>
             <td>
               <a
-                :href="fileDownloadUrl(file.name)"
-                :download="file.name"
+                :href="fileOpenUrl(file.name)"
+                target="_blank"
+                rel="noopener noreferrer"
               >
-                {{ t('common.download') }}
+                {{ t('common.open') }}
               </a>
             </td>
           </tr>
