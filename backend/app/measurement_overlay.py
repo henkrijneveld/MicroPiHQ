@@ -1,6 +1,6 @@
 """Render a transparent, full-resolution measurement overlay after capture."""
 
-from math import acos, degrees, floor, hypot, isfinite, log10
+from math import acos, ceil, degrees, floor, hypot, isfinite, log10
 from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
 
 # A palette needs one byte per pixel, rather than four for RGBA.
@@ -117,8 +117,83 @@ def measurement_label(lines, preview_size, fov, unit):
     return "  |  ".join(parts)
 
 
+def wrap_note(text, font, max_width):
+    """Preserve explicit newlines and wrap long lines to the annotation box."""
+    result = []
+    for paragraph in text.split("\n"):
+        line = ""
+        for word in paragraph.split(" "):
+            candidate = line + " " + word if line else word
+            if line and font.getlength(candidate) > max_width:
+                result.append(line)
+                line = ""
+            else:
+                line = candidate
+                continue
+            while word and font.getlength(word) > max_width:
+                end = 1
+                while end < len(word) and font.getlength(word[:end + 1]) <= max_width:
+                    end += 1
+                result.append(word[:end])
+                word = word[end:]
+            line = word
+        # A long first word may not have had a preceding line to break.
+        while line and font.getlength(line) > max_width:
+            end = 1
+            while end < len(line) and font.getlength(line[:end + 1]) <= max_width:
+                end += 1
+            result.append(line[:end])
+            line = line[end:]
+        result.append(line)
+    return result
+
+
+def draw_note(layer, note, point, pixel_scale):
+    """Draw a readable, opaque note inside the photo, not in the ruler margin."""
+    x, y, w, h = note["box"]
+    x0, y0 = point((x, y))
+    x1, y1 = point((x + w, y + h))
+    if x1 <= 0 or y1 <= 0 or x0 >= layer.width or y0 >= layer.height:
+        return
+    box_width = max(1, x1 - x0)
+    box_height = max(1, y1 - y0)
+    # Guard against an unexpectedly extreme crop ratio.
+    if box_width > layer.width * 4 or box_height > layer.height * 4:
+        raise ValueError("Text annotation is too large for the still image")
+    pad = min(max(1, round(note["padding"] * pixel_scale)),
+              max(0, (box_width - 1) // 2), max(0, (box_height - 1) // 2))
+    available_width = max(1, box_width - 2 * pad)
+    available_height = max(1, box_height - 2 * pad)
+    font_size = min(max(1, round(note["font"] * pixel_scale)), available_height)
+    text = note["text"].replace("\r\n", "\n").replace("\r", "\n").replace("\t", "    ")
+    while True:
+        try:
+            font = ImageFont.truetype("DejaVuSans.ttf", font_size)
+        except OSError:
+            try:
+                font = ImageFont.load_default(size=font_size)
+            except TypeError:
+                font = ImageFont.load_default()
+                text = text.encode("latin-1", errors="replace").decode("latin-1")
+        rows = wrap_note(text, font, available_width)
+        line_height = max(1, ceil(font_size * 1.25), font.getbbox("Ag")[3] - font.getbbox("Ag")[1])
+        if len(rows) * line_height <= available_height or font_size <= 1:
+            break
+        font_size = max(1, min(font_size - 1, int(font_size * available_height / (len(rows) * line_height))))
+    # Render the whole box before clipping it at the image boundary.
+    box = palette_image((box_width, box_height))
+    draw = ImageDraw.Draw(box)
+    draw.rectangle((0, 0, box_width - 1, box_height - 1), fill=WHITE)
+    for index, row in enumerate(rows):
+        bounds = font.getbbox(row)
+        draw.text((pad - bounds[0], pad + index * line_height - bounds[1]),
+                  row, font=font, fill=BLACK)
+    layer.paste(box, (x0, y0))
+    box.close()
+
+
 def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=None,
-                 preview_size=None):
+                 preview_size=None, note=None):
     """Place the original, unmirrored photo at the top-right of the PNG.
 
     Line positions are normalized to the preview's unmirrored image.
@@ -151,8 +226,8 @@ def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=Non
         bottom = max(thickness, font_size) + 2 * gap if has_footer else 0
 
     image = palette_image((width + left, height + bottom))
-    if lines:
-        # Drawing separately clips lines at the photo boundary, never over a ruler.
+    if lines or note:
+        # Drawing separately clips annotations at the photo boundary, never over a ruler.
         layer = palette_image((width, height)) if has_footer else image
         draw = ImageDraw.Draw(layer)
         stroke = max(3, round(width * 3 / 1280))
@@ -171,6 +246,9 @@ def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=Non
             draw.line((start, end), fill=ink, width=stroke)
             for x, y in (start, end):
                 draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=ink)
+        if note:
+            pixel_scale = width * preview[2] / still[2] if preview else width
+            draw_note(layer, note, point, pixel_scale)
         if has_footer:
             image.paste(layer, (left, 0))
             layer.close()
