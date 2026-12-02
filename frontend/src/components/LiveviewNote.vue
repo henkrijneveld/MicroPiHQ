@@ -49,6 +49,7 @@ const style = computed(() => {
     maxWidth: g.width * 0.85 + 'px',
     '--note-font': fontSize.value + 'px',
     '--note-padding': padding.value + 'px',
+    '--note-max-height': props.geometry.height * 0.8 + 'px',
   }
 })
 
@@ -152,7 +153,8 @@ function stopDrag(event) {
 .note-header:active { cursor: grabbing; }
 .note-header button { padding: 0 4px; min-height: 18px; font-size: 13px; }
 .note-body {
-  display: grid; min-width: 65px; background: white; color: black;
+  position: relative; display: grid; min-width: 65px; background: white; color: black;
+  max-height: var(--note-max-height); overflow: hidden;
   font: var(--note-font)/1.25 'DejaVu Sans', sans-serif;
   box-sizing: border-box;
 }
@@ -161,9 +163,9 @@ function stopDrag(event) {
   padding: var(--note-padding); border: 0; margin: 0; box-sizing: border-box;
   white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0;
 }
-.note-mirror { visibility: hidden; }
+.note-mirror { visibility: hidden; overflow: hidden; }
 .note-body textarea {
-  width: 100%; height: 100%; min-height: 0; resize: none; overflow: hidden;
+  position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; resize: none; overflow: auto;
   color: black; background: transparent; outline-offset: -2px; touch-action: auto;
 }
 </style>
