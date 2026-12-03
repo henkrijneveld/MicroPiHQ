@@ -244,7 +244,8 @@ def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=Non
     gap = max(3, round(thickness * 0.175))
     font_size = round(1.5 * max(12, round(width * 0.012)))
     footer_font_size = max(1, round(font_size * 0.8))
-    footer_gap = 10
+    # Keep about 10 pixels of visible spacing at a 1280-pixel display width.
+    footer_gap = max(10, round(width * 10 / 1280))
     if calibrated:
         # FOV refers to the horizontal extent of the entire preview.
         field_x = fov * still[2] / preview[2] if preview else fov
