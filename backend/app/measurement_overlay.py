@@ -1,5 +1,6 @@
 """Render a transparent, full-resolution measurement overlay after capture."""
 
+from decimal import Decimal
 from math import acos, ceil, degrees, floor, hypot, isfinite, log10
 from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
 
@@ -70,7 +71,7 @@ def draw_ruler(draw, *, start, span, pixels_per_block, thickness, horizontal):
         draw.rectangle(box, outline=BLACK)
 
 
-def draw_label(draw, image, x, y, width, height, font_size, label, colour=BLACK, centered=False):
+def draw_label(draw, image, x, y, width, height, font_size, label, colour=BLACK, centered=False, top_aligned=False):
     """Fit a single line of text in its allotted rectangle."""
     if width <= 0 or height <= 0 or not label:
         return
@@ -87,7 +88,7 @@ def draw_label(draw, image, x, y, width, height, font_size, label, colour=BLACK,
         text_width = bounds[2] - bounds[0]
         text_height = bounds[3] - bounds[1]
         left = x + (width - text_width) // 2 if centered else x
-        top = y + (height - text_height) // 2
+        top = y if top_aligned else y + (height - text_height) // 2
         draw.text((left - bounds[0], top - bounds[1]), label, font=font, fill=colour)
     except OSError:
         # Works on a minimal OS without a system TrueType font.
@@ -99,7 +100,13 @@ def draw_label(draw, image, x, y, width, height, font_size, label, colour=BLACK,
         scale = min(font_size / max(1, mask.height), height / max(1, mask.height), width / max(1, mask.width))
         mask = mask.resize((max(1, round(mask.width * scale)), max(1, round(mask.height * scale))), Image.Resampling.NEAREST)
         left = x + (width - mask.width) // 2 if centered else x
-        image.paste(colour, (left, y + (height - mask.height) // 2), mask)
+        top = y if top_aligned else y + (height - mask.height) // 2
+        image.paste(colour, (left, top), mask)
+
+
+def format_distance(value):
+    """Three significant digits, without scientific notation."""
+    return format(Decimal(f"{value:.3g}"), "f")
 
 
 def measurement_label(lines, preview_size, fov, unit):
@@ -116,9 +123,9 @@ def measurement_label(lines, preview_size, fov, unit):
         if colour in lengths:
             value = lengths[colour]
             if fov is not None:
-                text = f"{value * fov / width:.4g} {unit}"
+                text = f"{format_distance(value * fov / width)} {unit}"
             else:
-                text = f"{value:.1f} px"
+                text = f"{format_distance(value)} px"
             parts.append(f"{colour.capitalize()}: {text}")
     if lengths.get("red", 0) > 0 and lengths.get("blue", 0) > 0:
         a, b = vectors["red"], vectors["blue"]
@@ -236,16 +243,18 @@ def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=Non
     thickness = 2 * max(4, round(width * 0.009))
     gap = max(3, round(thickness * 0.175))
     font_size = round(1.5 * max(12, round(width * 0.012)))
+    footer_font_size = max(1, round(font_size * 0.8))
+    footer_gap = 10
     if calibrated:
         # FOV refers to the horizontal extent of the entire preview.
         field_x = fov * still[2] / preview[2] if preview else fov
         field_y = fov * still[3] / preview[2] if preview else fov * height / width
         step = nice_step(field_x)
         left = thickness + 2 * gap
-        bottom = thickness + 3 * gap + max(thickness, font_size) + 2 * gap
+        bottom = gap + thickness + footer_gap + footer_font_size + gap
     else:
         left = 0
-        bottom = max(thickness, font_size) + 2 * gap if has_footer else 0
+        bottom = footer_font_size + 2 * gap if has_footer else 0
 
     image = palette_image((width + left, height + bottom))
     if lines or note:
@@ -301,11 +310,12 @@ def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=Non
         # One row of FOV and measurement values; the division label is on the ruler.
         if not calibrated:
             draw.rectangle((0, height, image.width - 1, image.height - 1), fill=WHITE)
-        fov_label = f"FOV: {fov:.5g} {unit}" if calibrated else ""
+        fov_label = f"FOV: {format_distance(field_x)} × {format_distance(field_y)} {unit}" if calibrated else ""
         label = "  |  ".join(text for text in (fov_label, measurements) if text)
-        y = height + thickness + 2 * gap if calibrated else height + gap
-        draw_label(draw, image, gap, y, image.width - 2 * gap,
-                   max(thickness, font_size), font_size, label)
+        x = left if calibrated else gap
+        y = height + gap + thickness + footer_gap if calibrated else height + gap
+        draw_label(draw, image, x, y, image.width - x - gap,
+                   footer_font_size, footer_font_size, label, top_aligned=True)
 
     info = PngImagePlugin.PngInfo()
     info.add_text("micropihq-image-width", str(width))
