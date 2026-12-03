@@ -70,28 +70,36 @@ def draw_ruler(draw, *, start, span, pixels_per_block, thickness, horizontal):
         draw.rectangle(box, outline=BLACK)
 
 
-def legend(draw, image, x, y, block, font_size, label, show_block):
-    if show_block:
-        draw.rectangle((x, y, x + block - 1, y + block - 1), fill=BLACK)
-        x += block + max(4, block // 3)
-    available = image.width - x - max(4, block // 3)
+def draw_label(draw, image, x, y, width, height, font_size, label, colour=BLACK, centered=False):
+    """Fit a single line of text in its allotted rectangle."""
+    if width <= 0 or height <= 0 or not label:
+        return
+    font_size = min(font_size, height)
     try:
         font = ImageFont.truetype("DejaVuSans.ttf", font_size)
-        while font_size > 1 and font.getlength(label) > available:
-            font_size = max(1, int(font_size * available / font.getlength(label)))
+        while font_size > 1:
+            bounds = font.getbbox(label)
+            if bounds[2] - bounds[0] <= width and bounds[3] - bounds[1] <= height:
+                break
+            font_size -= max(1, ceil(font_size * 0.05))
             font = ImageFont.truetype("DejaVuSans.ttf", font_size)
-        draw.text((x, y + block / 2), label, font=font, fill=BLACK, anchor="lm")
+        bounds = font.getbbox(label)
+        text_width = bounds[2] - bounds[0]
+        text_height = bounds[3] - bounds[1]
+        left = x + (width - text_width) // 2 if centered else x
+        top = y + (height - text_height) // 2
+        draw.text((left - bounds[0], top - bounds[1]), label, font=font, fill=colour)
     except OSError:
         # Works on a minimal OS without a system TrueType font.
         font = ImageFont.load_default()
-        # The bitmap fallback may not support the micro sign on older Pillow.
         label = label.replace("µ", "u")
         box = font.getbbox(label)
         mask = Image.new("L", (max(1, box[2] - box[0]), max(1, box[3] - box[1])), 0)
         ImageDraw.Draw(mask).text((-box[0], -box[1]), label, font=font, fill=255)
-        scale = min(font_size / max(1, mask.height), available / max(1, mask.width))
+        scale = min(font_size / max(1, mask.height), height / max(1, mask.height), width / max(1, mask.width))
         mask = mask.resize((max(1, round(mask.width * scale)), max(1, round(mask.height * scale))), Image.Resampling.NEAREST)
-        image.paste(BLACK, (x, round(y + (block - mask.height) / 2)), mask)
+        left = x + (width - mask.width) // 2 if centered else x
+        image.paste(colour, (left, y + (height - mask.height) // 2), mask)
 
 
 def measurement_label(lines, preview_size, fov, unit):
@@ -225,9 +233,9 @@ def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=Non
     calibrated = fov is not None
     measurements = measurement_label(lines, preview_size or size, fov, unit)
     has_footer = calibrated or bool(measurements)
-    thickness = max(4, round(width * 0.009))
-    gap = max(3, round(thickness * 0.35))
-    font_size = max(12, round(width * 0.012))
+    thickness = 2 * max(4, round(width * 0.009))
+    gap = max(3, round(thickness * 0.175))
+    font_size = round(1.5 * max(12, round(width * 0.012)))
     if calibrated:
         # FOV refers to the horizontal extent of the entire preview.
         field_x = fov * still[2] / preview[2] if preview else fov
@@ -277,21 +285,27 @@ def save_overlay(path, size, lines, fov, unit, preview_crop=None, still_crop=Non
         # Opaque white ruler margins; the actual photo area stays transparent.
         draw.rectangle((0, 0, left - 1, image.height - 1), fill=WHITE)
         draw.rectangle((left, height, image.width - 1, image.height - 1), fill=WHITE)
+        horizontal_block = width * step / field_x
         draw_ruler(draw, start=(left, height + gap), span=width,
-                   pixels_per_block=width * step / field_x, thickness=thickness, horizontal=True)
+                   pixels_per_block=horizontal_block, thickness=thickness, horizontal=True)
+        # Keep the division value within the first black block, without changing its length.
+        first_block = min(width, round(horizontal_block))
+        inset = max(1, min(gap, first_block // 8, thickness // 8))
+        draw_label(draw, image, left + inset, height + gap + inset,
+                   first_block - 2 * inset, thickness - 2 * inset, font_size,
+                   f"{step:.10g} {unit} / div", colour=WHITE, centered=True)
         draw_ruler(draw, start=(gap, height), span=height,
                    pixels_per_block=height * step / field_y, thickness=thickness, horizontal=False)
     if has_footer:
         draw = ImageDraw.Draw(image)
-        # One row, with the scale legend first (if calibrated).
+        # One row of FOV and measurement values; the division label is on the ruler.
         if not calibrated:
             draw.rectangle((0, height, image.width - 1, image.height - 1), fill=WHITE)
-        scale_label = "= " + format(step, ".10g") + " " + unit if calibrated else ""
         fov_label = f"FOV: {fov:.5g} {unit}" if calibrated else ""
-        label = "  |  ".join(text for text in (scale_label, fov_label, measurements) if text)
+        label = "  |  ".join(text for text in (fov_label, measurements) if text)
         y = height + thickness + 2 * gap if calibrated else height + gap
-        block = max(thickness, font_size) if not calibrated else thickness
-        legend(draw, image, gap, y, block, font_size, label, calibrated)
+        draw_label(draw, image, gap, y, image.width - 2 * gap,
+                   max(thickness, font_size), font_size, label)
 
     info = PngImagePlugin.PngInfo()
     info.add_text("micropihq-image-width", str(width))
