@@ -15,11 +15,37 @@ if ! command -v magick >/dev/null 2>&1; then
 fi
 
 photo="$1"
-overlay="${2:-${photo%.*}-overlay.png}"
 output="${3:-${photo%.*}-measured.jpg}"
 
 # Resolve paths to avoid treating filenames as command-line switches.
 photo="$(realpath -e -- "$photo")"
+if [ -n "${2:-}" ]; then
+    overlay="$2"
+elif [ -f "${photo%.*}-overlay.png" ]; then
+    # Prefer an exact match, particularly for individual focus-stack frames.
+    overlay="${photo%.*}-overlay.png"
+else
+    filename="${photo##*/}"
+    if [[ ! "$filename" =~ ^([0-9]{6}-[0-9]{6}) ]]; then
+        echo "No matching overlay: specify an overlay PNG explicitly." >&2
+        exit 1
+    fi
+    timestamp="${BASH_REMATCH[1]}"
+    shopt -s nullglob
+    matches=()
+    for candidate in "${photo%/*}/${timestamp}"*-overlay.png; do
+        [ -f "$candidate" ] && matches+=( "$candidate" )
+    done
+    if (( ${#matches[@]} == 0 )); then
+        echo "No overlay found for timestamp: $timestamp" >&2
+        exit 1
+    elif (( ${#matches[@]} > 1 )); then
+        echo "Multiple overlays found for timestamp $timestamp; specify one explicitly:" >&2
+        printf '  %s\n' "${matches[@]}" >&2
+        exit 1
+    fi
+    overlay="${matches[0]}"
+fi
 overlay="$(realpath -e -- "$overlay")"
 output="$(realpath -m -- "$output")"
 
