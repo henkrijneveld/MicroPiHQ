@@ -120,7 +120,7 @@ To process every set in a directory, use *mertensall.sh*. Run `./mertensall.sh` 
 
 ## Preview resolution
 
-The preview defaults to high resolution (1280 × 960). If the network experiences delays, the preview can be switched to low resolution (640 × 480).
+The preview defaults to high resolution (1600 × 1200). For slow network connections or when the Raspberry Pi is busy, the preview can be switched to low resolution (800 × 600).
 
 ## Exposure
 

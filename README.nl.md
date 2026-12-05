@@ -122,7 +122,7 @@ Voor het verwerken van alle sets in een map is er ook *mertensall.sh*. Voer in d
 
 ## Resolutie preview
 
-Standaard staat de resolutie van de preview op hoge resolutie (1280 x 960). Als het netwerk vertragingen kent, kan de preview worden worden geschakeld naar lage resolutie (640 x 480).
+Standaard staat de preview op hoge resolutie (1600 x 1200). Bij een trage netwerkverbinding of als de Raspberry Pi druk bezig is, kan worden geschakeld naar lage resolutie (800 x 600).
 
 ## Belichting
 

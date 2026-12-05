@@ -28,7 +28,7 @@ from PIL import Image
 from .measurement_overlay import save_overlay
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
-PREVIEW_RESOLUTIONS = {"low": (640, 480), "high": (1280, 960)}
+PREVIEW_RESOLUTIONS = {"low": (800, 600), "high": (1600, 1200)}
 preview_resolution = "high"
 LIVE_SIZE = PREVIEW_RESOLUTIONS[preview_resolution]
 LIVE_SENSOR_SIZE = (2028, 1520)
