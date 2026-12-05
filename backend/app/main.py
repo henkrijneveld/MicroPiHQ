@@ -16,7 +16,7 @@ from time import monotonic
 import piexif
 import piexif.helper
 from fastapi import BackgroundTasks, FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from libcamera import Transform
 from picamera2 import Picamera2
@@ -667,6 +667,24 @@ def stream():
             "Cache-Control": "no-cache, private",
             "Pragma": "no-cache",
         },
+    )
+
+
+@app.get("/api/stream/frame")
+def latest_stream_frame():
+    if picam2 is None:
+        raise HTTPException(status_code=503, detail=camera_error or "Camera not available")
+
+    with output.condition:
+        frame = output.frame
+
+    if frame is None or stream_stop.is_set():
+        raise HTTPException(status_code=503, detail="Preview frame not available")
+
+    return Response(
+        content=frame,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "no-store"},
     )
 
 
