@@ -1231,6 +1231,7 @@ onUnmounted(() => {
         <RgbHistogram
           :source-element="previewImage"
           :interval-ms="500"
+          :paused="whiteBalanceBusy"
           @sample="updateRgbSample"
         />
         <div class="white-balance-adjustments">

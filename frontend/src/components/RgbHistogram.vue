@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { t } from '../translations.js'
 
 const props = defineProps({
@@ -11,6 +11,10 @@ const props = defineProps({
     type: Number,
     default: 500,
   },
+  paused: {
+    type: Boolean,
+    default: false,
+  },
 })
 
 const emit = defineEmits(['sample'])
@@ -21,12 +25,15 @@ const SAMPLE_HEIGHT = 240
 const HISTOGRAM_WIDTH = 256
 const HISTOGRAM_HEIGHT = 96
 const FRAME_TIMEOUT_MS = 1500
+const HISTOGRAM_HISTORY_WEIGHT = 0.7
 
 let sampleCanvas = null
 let sampleContext = null
 let histogramTimer = null
 let histogramAbortController = null
 let stopped = false
+let histogramHistory = null
+let histogramVersion = 0
 
 function drawChannel(context, bins, maximum, fillStyle, strokeStyle) {
   context.beginPath()
@@ -61,6 +68,23 @@ function drawChannel(context, bins, maximum, fillStyle, strokeStyle) {
   context.lineWidth = 1
   context.stroke()
 }
+
+function smoothChannel(previous, current) {
+  if (!previous) return Float64Array.from(current)
+
+  for (let value = 0; value < 256; value += 1) {
+    previous[value] = HISTOGRAM_HISTORY_WEIGHT * previous[value]
+      + (1 - HISTOGRAM_HISTORY_WEIGHT) * current[value]
+  }
+  return previous
+}
+
+watch(() => props.paused, () => {
+  // Discard both the history and any JPEG requested before the WB change.
+  histogramHistory = null
+  histogramVersion += 1
+  histogramAbortController?.abort()
+}, { flush: 'sync' })
 
 function drawHistogramFromPixels(pixels) {
   const canvas = histogramCanvas.value
@@ -100,10 +124,16 @@ function drawHistogramFromPixels(pixels) {
     })
   }
 
+  histogramHistory = {
+    red: smoothChannel(histogramHistory?.red, red),
+    green: smoothChannel(histogramHistory?.green, green),
+    blue: smoothChannel(histogramHistory?.blue, blue),
+  }
+  const smoothed = histogramHistory
   let maximum = 1
 
   for (let value = 0; value < 256; value += 1) {
-    maximum = Math.max(maximum, red[value], green[value], blue[value])
+    maximum = Math.max(maximum, smoothed.red[value], smoothed.green[value], smoothed.blue[value])
   }
 
   const context = canvas.getContext('2d')
@@ -111,9 +141,9 @@ function drawHistogramFromPixels(pixels) {
   context.fillStyle = '#ffffff'
   context.fillRect(0, 0, HISTOGRAM_WIDTH, HISTOGRAM_HEIGHT)
 
-  drawChannel(context, blue, maximum, 'rgba(0, 90, 255, 0.32)', 'rgba(0, 70, 220, 0.95)')
-  drawChannel(context, green, maximum, 'rgba(0, 180, 60, 0.32)', 'rgba(0, 145, 45, 0.95)')
-  drawChannel(context, red, maximum, 'rgba(235, 30, 30, 0.32)', 'rgba(205, 20, 20, 0.95)')
+  drawChannel(context, smoothed.blue, maximum, 'rgba(0, 90, 255, 0.32)', 'rgba(0, 70, 220, 0.95)')
+  drawChannel(context, smoothed.green, maximum, 'rgba(0, 180, 60, 0.32)', 'rgba(0, 145, 45, 0.95)')
+  drawChannel(context, smoothed.red, maximum, 'rgba(235, 30, 30, 0.32)', 'rgba(205, 20, 20, 0.95)')
 }
 
 function drawHistogramFromImage(image) {
@@ -160,6 +190,13 @@ async function updateHistogram() {
     return
   }
 
+  if (props.paused) {
+    histogramTimer = setTimeout(updateHistogram, props.intervalMs)
+    return
+  }
+
+  const version = histogramVersion
+  const isCurrent = () => !stopped && !props.paused && version === histogramVersion
   const controller = new AbortController()
   histogramAbortController = controller
   const timeout = setTimeout(() => controller.abort(), FRAME_TIMEOUT_MS)
@@ -177,21 +214,21 @@ async function updateHistogram() {
     const blob = await response.blob()
     clearTimeout(timeout)
 
-    if (stopped) {
+    if (!isCurrent()) {
       return
     }
 
     const { image, objectUrl } = await loadJpegImage(blob)
 
     try {
-      if (!stopped && !drawHistogramFromImage(image)) {
+      if (isCurrent() && !drawHistogramFromImage(image)) {
         drawFromLivePreview()
       }
     } finally {
       URL.revokeObjectURL(objectUrl)
     }
   } catch (_) {
-    if (!stopped) {
+    if (isCurrent()) {
       drawFromLivePreview()
     }
   } finally {
@@ -227,6 +264,7 @@ onUnmounted(() => {
   }
 
   histogramAbortController = null
+  histogramHistory = null
   sampleCanvas = null
   sampleContext = null
 })
