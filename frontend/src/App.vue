@@ -428,6 +428,8 @@ async function takePhoto() {
     stopPhotoStatusPolling()
     photoBusy.value = false
     photoProgress.value = null
+    // Reconnect after the encoder has been stopped and restarted for capture.
+    previewStreamVersion.value += 1
     await loadExposure()
     await loadFramerate()
     await loadWhiteBalance()
