@@ -62,7 +62,7 @@ Een apart **nabewerkingsscript** om de HDR-brackets en de stack foto's automatis
 
 Ingave **Field Of View** (handmatig of via kalibratie in Liveview)
 
-**Automatische belichting** (met of zonder correctie) in twee modes: zowel analoge versterker en sluitertijd zijn variabel, of alleen de sluitertijd en de versterking altijd op een lage waarde (2x). dit laatste reduceert de ruis. Daarnaast een **handmatige belichting**. De preview window kan bij 15 fps geen langere sluitertijden dan 66 ms aan. Voor langere sluitertijden in de preview moet 5 fps worden gekozen. Er is op dit moment een beperking tot een max sluitertijd van 120 ms in het preview window bij automatische belichting. De ISO-waarde, die in fotografie wordt gebruikt, is ruwwege gelijk aan 100x de analoge versterking. Dus 2x betekent een ISO van 200.
+**Automatische belichting** (met of zonder correctie) in twee modes: zowel analoge versterker en sluitertijd zijn variabel, of alleen de sluitertijd en de versterking altijd op een lage waarde (2x). dit laatste reduceert de ruis. Daarnaast een **handmatige belichting**. De preview window kan bij 15 fps geen langere sluitertijden dan 66 ms aan. In beide automatische belichtingsstanden schakelt de preview van 15 naar 5 fps zodra de sluitertijd langer is dan 60 ms, en terug naar 15 fps zodra deze korter is dan 55 ms. Bij handmatige belichting kies je zelf de framerate. De instellingen 1 en 2 fps worden nooit automatisch gewijzigd. Er is op dit moment een beperking tot een max sluitertijd van 120 ms in het preview window bij automatische belichting. De ISO-waarde, die in fotografie wordt gebruikt, is ruwwege gelijk aan 100x de analoge versterking. Dus 2x betekent een ISO van 200.
 
 **Kleurverzadigingsinstelling**
 

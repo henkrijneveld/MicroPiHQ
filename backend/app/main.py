@@ -1,6 +1,7 @@
 import io
 from collections import deque
 import json
+import logging
 from math import isfinite
 import os
 import re
@@ -10,7 +11,7 @@ import unicodedata
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
-from threading import Condition, Event, Lock, current_thread, main_thread
+from threading import Condition, Event, Lock, Thread, current_thread, main_thread
 from time import monotonic
 
 import piexif
@@ -163,6 +164,8 @@ white_balance_gains: tuple[float, float] | None = None
 saturation_value = 1.0
 
 ALLOWED_FRAME_RATES = {1, 2, 5, 15}
+AUTO_FPS_SLOW_EXPOSURE_US = 60_000
+AUTO_FPS_FAST_EXPOSURE_US = 55_000
 ALLOWED_FOV_UNITS = {"µm", "mm", "cm"}
 
 
@@ -232,6 +235,60 @@ def get_ae_exposure_mode(fps: int | None = None):
         if active_fps == 15
         else AE_EXPOSURE_MODE_LONG
     )
+
+
+def apply_frame_rate(fps):
+    # Caller holds camera_lock.
+    global frame_rate
+
+    frame_duration_us = round(1_000_000 / fps)
+    picam2.set_controls({
+        "FrameDurationLimits": (frame_duration_us, frame_duration_us),
+        "AeExposureMode": get_ae_exposure_mode(fps),
+    })
+    frame_rate = fps
+
+
+def auto_frame_rate_target(fps, mode, exposure_us):
+    if mode not in {"auto", "auto_1x"} or exposure_us is None:
+        return None
+    if fps == 15 and exposure_us > AUTO_FPS_SLOW_EXPOSURE_US:
+        return 5
+    if fps == 5 and exposure_us < AUTO_FPS_FAST_EXPOSURE_US:
+        return 15
+    return None
+
+
+def monitor_auto_frame_rate():
+    while not stream_stop.wait(0.5):
+        if not camera_lock.acquire(blocking=False):
+            continue
+        try:
+            if (
+                stream_stop.is_set()
+                or picam2 is None
+                or not exposure_auto
+                or frame_rate not in (15, 5)
+                or get_capture_status()["active"]
+            ):
+                continue
+
+            metadata = get_latest_metadata()
+            # Do not use frames from the previous FPS while controls settle.
+            duration = metadata.get("FrameDuration")
+            expected = round(1_000_000 / frame_rate)
+            if duration is not None and abs(duration - expected) > expected * 0.05:
+                continue
+
+            target = auto_frame_rate_target(
+                frame_rate, exposure_mode, metadata.get("ExposureTime")
+            )
+            if target is not None:
+                apply_frame_rate(target)
+        except Exception:
+            logging.getLogger(__name__).exception("Automatic frame rate change failed")
+        finally:
+            camera_lock.release()
 
 
 def fixed_auto_gain():
@@ -474,6 +531,7 @@ async def lifespan(app: FastAPI):
         latest_metadata = {}
 
     previous_signal_handlers = install_shutdown_signal_handlers()
+    fps_monitor = None
 
     try:
         try:
@@ -523,6 +581,8 @@ async def lifespan(app: FastAPI):
             raise RuntimeError("No camera frames received within 10 seconds")
 
         camera_error = None
+        fps_monitor = Thread(target=monitor_auto_frame_rate, daemon=True)
+        fps_monitor.start()
 
     except Exception as exc:
         picam2 = None
@@ -531,6 +591,8 @@ async def lifespan(app: FastAPI):
     yield
 
     stop_streams()
+    if fps_monitor is not None:
+        fps_monitor.join()
 
     if picam2 is not None:
         try:
@@ -1232,7 +1294,6 @@ def get_framerate():
 
 @app.put("/api/framerate")
 def set_framerate(settings: FrameRateSettings):
-    global frame_rate
 
     if picam2 is None:
         raise HTTPException(status_code=503, detail="Camera not available")
@@ -1246,11 +1307,7 @@ def set_framerate(settings: FrameRateSettings):
     frame_duration_us = round(1_000_000 / settings.fps)
 
     with camera_lock:
-        picam2.set_controls({
-            "FrameDurationLimits": (frame_duration_us, frame_duration_us),
-            "AeExposureMode": get_ae_exposure_mode(settings.fps),
-        })
-        frame_rate = settings.fps
+        apply_frame_rate(settings.fps)
 
     return {
         "fps": settings.fps,
@@ -1322,9 +1379,12 @@ def get_exposure():
         else metadata.get("AnalogueGain")
     )
 
+    fps = frame_rate
     return {
         "auto": exposure_auto,
         "mode": exposure_mode,
+        "frame_rate_fps": fps,
+        "frame_duration_us": round(1_000_000 / fps),
         "exposure_value": exposure_value,
         "exposure_value_min": EXPOSURE_VALUE_MIN,
         "exposure_value_max": EXPOSURE_VALUE_MAX,

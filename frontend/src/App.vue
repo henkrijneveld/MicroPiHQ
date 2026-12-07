@@ -547,6 +547,13 @@ async function loadExposure() {
   }
 
   exposure.value = result
+  if (framerate.value && result.frame_rate_fps != null) {
+    framerate.value = {
+      ...framerate.value,
+      fps: result.frame_rate_fps,
+      frame_duration_us: result.frame_duration_us,
+    }
+  }
 }
 
 async function loadPreviewResolution() {

@@ -60,7 +60,7 @@ A separate **post-processing script** to batch-process HDR brackets and focus-st
 
 Manual entry or Liveview calibration of the **Field of View**.
 
-**Automatic exposure** (with or without compensation) has two modes: either both analogue gain and shutter speed vary automatically, or only the shutter speed varies while the gain stays fixed at a low value (2×). The latter reduces noise. **Manual exposure** is also available. At 15 fps, the preview cannot use shutter speeds longer than 66 ms. Select 5 fps for longer shutter speeds in the preview. Currently, automatic exposure in the preview is limited to a maximum shutter speed of 120 ms. The ISO value used in photography is roughly 100 times the analogue gain, so 2× gain corresponds to approximately ISO 200.
+**Automatic exposure** (with or without compensation) has two modes: either both analogue gain and shutter speed vary automatically, or only the shutter speed varies while the gain stays fixed at a low value (2×). The latter reduces noise. **Manual exposure** is also available. At 15 fps, the preview cannot use shutter speeds longer than 66 ms. In either automatic exposure mode, the preview switches from 15 to 5 fps when the shutter speed exceeds 60 ms, and back to 15 fps when it falls below 55 ms. In manual exposure mode, select the frame rate yourself. The 1 and 2 fps settings are never changed automatically. Currently, automatic exposure in the preview is limited to a maximum shutter speed of 120 ms. The ISO value used in photography is roughly 100 times the analogue gain, so 2× gain corresponds to approximately ISO 200.
 
 **Saturation adjustment**
 
