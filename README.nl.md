@@ -2,7 +2,7 @@
 
 # MicroPiHQ
 
-Pakket voor het gebruik van de HQ camera en een raspberry Pi, specifiek voor een microscoop en voor macro-opnames. Het doel is het maken en opslaan van foto's, video wordt ondersteund voor preview. Softwarematige HDR. Instellen witbalans en belichting. Moderne state of the art interactieve gebruikersinterface. Gericht op praktisch gebruik. Eenvoudig installeerbaar met een enkel script.
+Pakket voor het gebruik van de HQ camera en een raspberry Pi, specifiek voor een microscoop en voor macro-opnames. Het doel is het maken en opslaan van foto's, video wordt ondersteund voor preview. Softwarematige HDR. Instellen witbalans en belichting. Vanwege de webinterface kan de Pi headless worden gebruikt. Eenvoudig installeerbaar met een enkel script.
 
 Dit is een nieuwe versie van Microscope-Picam, maar nu gebaseerd op libcamera en Picamera2. 
 
@@ -58,11 +58,13 @@ Upgraden kan door de nieuwe versie te downloaden, over de bestaande installatie 
 
 **Handmatige stack**. Na activatie wordt na elk frame het nummer automatisch verhoogt en blijft de YYMMDD-HHMMSS van het bestand ongewijzigd tussen de verschillende frames.
 
-Een apart **nabewerkingsscript** om de HDR-brackets en de stack foto's automatisch in batch te verwerken. Dit kan op een andere machine worden gedaan. De Pi is daar minder geschikt voor.
+Een apart **nabewerkingsscript** om de HDR-brackets en de stack foto's automatisch in batch te verwerken. Dit kan op een andere machine worden gedaan. De scripts werken alleen op linux.
 
-Ingave **Field Of View** (handmatig of via kalibratie in Liveview)
+**Field Of View** (handmatig of via kalibratie in Liveview)
 
-**Automatische belichting** (met of zonder correctie) in twee modes: zowel analoge versterker en sluitertijd zijn variabel, of alleen de sluitertijd en de versterking altijd op een lage waarde (2x). dit laatste reduceert de ruis. Daarnaast een **handmatige belichting**. De preview window kan bij 15 fps geen langere sluitertijden dan 66 ms aan. In beide automatische belichtingsstanden schakelt de preview van 15 naar 5 fps zodra de sluitertijd langer is dan 60 ms, en terug naar 15 fps zodra deze korter is dan 55 ms. Bij handmatige belichting kies je zelf de framerate. De instellingen 1 en 2 fps worden nooit automatisch gewijzigd. Er is op dit moment een beperking tot een max sluitertijd van 120 ms in het preview window bij automatische belichting. De ISO-waarde, die in fotografie wordt gebruikt, is ruwwege gelijk aan 100x de analoge versterking. Dus 2x betekent een ISO van 200.
+**Automatische belichting** (met of zonder correctie) in twee modes: zowel analoge versterker en sluitertijd zijn variabel, of alleen de sluitertijd en de versterking altijd op een lage waarde (2x). dit laatste reduceert de ruis. Er is een beperking tot een max sluitertijd van 120 ms in het preview window bij automatische belichting.
+
+**handmatige belichting**. De gain, sluitertijd en de fps waarde handmatig instellen. De sluitertijd moet passen bij de fps. 
 
 **Kleurverzadigingsinstelling**
 
@@ -70,11 +72,15 @@ Ingave **Field Of View** (handmatig of via kalibratie in Liveview)
 
 **Witbalans**. Kan zowel automatisch als handmatig. de praktijk leert dat handmatig bijna altijd noodzakelijk is bij microscoopgebruik. De knop setWB maakt de groen, rood en blauwintensiteiten gelijk. Leg daarvoor een wit vlak voor de camera zodat de juiste witbalans wordt ingesteld. Instellen van de **rood- en de blauwversterkingsfactor**.
 
-**Fullscreen liveview**: naast de camera de liveview. Hier wordt het live microscoopbeeld getoond.
+**Fullscreen liveview**: Fullscreen liveview.
 
-**Afstand meten (in Liveview) en exporteren naar bestand**, met schaalbalken, hoeken, verhoudingen en een vrij te plaatsen tekstvlak.
+**Field of View instellen**
 
-Linksboven een bestanden tab. Dit is een heel **rudimentaire filebrowser** waar JPEG-afbeeldingen in een nieuw browsertabblad kunnen worden geopend en vervolgens gedownload. De software gaat ervan uit de bij normaal gebruik via een terminal of SFTP de photos directory wordt benaderd. Gebruik SFTP vereist dat op de Pi SSH is ingeschakeld.
+**Afstand en hoeken meten (in Liveview). Bepalen verhouding tussen twee lengtes**
+
+**Exporteren metingen en schaalverdeling**: een transparante png wordt geexporteerd die kan worden samengevoegd met een foto.
+
+Linksboven een bestanden tab. Dit is een heel **rudimentaire filebrowser** waar JPG-afbeeldingen in een nieuw browsertabblad kunnen worden geopend en vervolgens gedownload. De software gaat ervan uit de bij normaal gebruik via een terminal of SFTP de photos directory wordt benaderd. Gebruik SFTP vereist dat op de Pi SSH is ingeschakeld.
 
 Dan een tab **toon laatste foto**. Alle afbeeldingen / brackets van de laatste foto worden getoond om een indruk te geven
 
@@ -100,6 +106,8 @@ Bestandsnaam is YYMMDD-HHMMSS-[ingevulde naam].jpg
 
 Bestandsnaam is YYMMDD-HHMMSS-[ingevulde naam]-AEB-[stops].jpg
 
+Bestanden kunnen worden verwerkt met *mertens.sh* en/of *mertensall.sh*
+
 <a href="pictures/dynosaurus.jpg">
   <img src="pictures/dynosaurus.jpg" width="650" alt="Camera-dino">
 </a>
@@ -110,13 +118,29 @@ Bestandsnaam is YYMMDD-HHMMSS-[ingevulde naam]-AEB-[stops].jpg
 
 Bestandsnaam is YYMMDD-HHMMSS-[framenummer]-[ingevulde naam]-[AEB-[stops]].jpg
 
-# Bewerken bestanden
+## Maten
+
+Bestand met schaalverdeling, FOV en lengtemetingen (indien aanwezig). Naam is YYMMDD-HHMMSS-[ingevulde naam]-overlay.png
+
+Bestanden kunnen worden verwerkt met *./overlay.sh [bestandsnaam]*
+
+# Nabewerken bestanden (scripts linux only)
+
+## Brackets (HDR)
 
 De nabewerking van de foto's zal meestal stuk voor stuk moeten gebeuren voor het beste resultaat. Er is een script toegevoegd aan de photos directory, *mertens.sh*. Deze gebruikt defaults om een eerste fotoset samen te stellen. Gebruik: `./mertens.sh YYMMDD-HHMMSS`. Als het AEB brackets betreft wordt door middel van enfuse en magick bewerkt. Dit genereert de bestanden: YYMMDD-HHMMSS-[ingevulde naam].jpg. Daarnaast ook een .tif bestand voor mogelijk verdere verwerking. En een contrast verbeterd bestand YYMMDD-HHMMSS-[ingevulde naam]-contrast.jpg. Deze laatste kan soms behoorlijke kleurveranderingen opleveren, en soms gaat het helemaal goed.
 
+## Stacks
+
 Als het stackframes betreft wordt er een directory gegenereerd YYMMDD-HHMMSS-focusstack waarin voor elk frame een .tif bestand wordt gemaakt (als er gebruik werd gemaakt van brackets), of een .jpg als het enkele foto's betreft. Deze kan dan in een stacking programma worden verder bewerkt.
 
+## Hele directory brackets en stacks in een keer
+
 Voor het verwerken van alle sets in een map is er ook *mertensall.sh*. Voer in de photos-directory `./mertensall.sh` uit, of geef een andere map op met `./mertensall.sh /pad/naar/photos`. Het script zoekt alle unieke YYMMDD-HHMMSS-series met AEB-brackets of focusstackframes en roept voor elke serie *mertens.sh* aan. Gewone losse foto's worden overgeslagen. Bij opnieuw uitvoeren worden de gegenereerde resultaten opnieuw gemaakt; de oorspronkelijke foto's blijven behouden.
+
+## Toevoegen maten en lijnen
+
+Voor het toevoegen van maten, lijnen en tekst (indien aanwezig) gebruik *./overlay.sh [volledige bestandsnaam]* in de photos-directory. Het script maakt `[bestandsnaam]-measured.jpg` (JPEG-kwaliteit 90) zonder het oorspronkelijke beeld te schalen. Een specifieke overlay kan ook expliciet worden opgegeven: `./overlay.sh [bestandsnaam afbeelding].tif [bestandsnaam overlay]-overlay.png`. Het script vereist ImageMagick 7 (`magick`) en weigert een bestaand uitvoerbestand te overschrijven. Voeg de meetlaag pas na eventuele HDR- en stackverwerking toe.
 
 # Aandachtspunten
 
@@ -126,7 +150,9 @@ Standaard staat de preview op hoge resolutie (1600 x 1200). Bij een trage netwer
 
 ## Belichting
 
-De Pi kent voor de belichting twee instellingen. De sluitertijd in milliseconden, en de analoge versterkingsfactor. Bij de IMX477 is het ruisverschil tussen 1× en 2× zeer klein. Omdat microscoopbeelden in principe niet bewegen is een langere sluitertijd geen probleem. Praktisch gesproken is het het beste om de belichting eerst volledig automatisch in te stellen. Schakel dan over naar Auto 2×: de sluitertijd blijft automatisch, de gain wordt vastgezet op 2×. Met AU_FIXED_GAIN in .env.local kan die waarde worden aangepast; de knoptekst verandert mee. De sluitertijd kan dan tegen de maximum grens aan lopen waardoor het beeld te donker wordt. Kies dan 5 frames per second. De sluitertijd loopt dan door tot maximaal 120 ms. Nog steeds te donker? Schakel over naar handmatig en stel de tijd zelf in. Natuurlijk kan er ook gewoon in volledig automatische mode worden gewerkt, alleen kan dan de ruis toenemen. Let op het instellen van de camera zoals beneden beschreven!
+De Pi kent voor de belichting twee instellingen. De sluitertijd in milliseconden, en de analoge versterkingsfactor. Bij de IMX477 is het ruisverschil tussen 1× en 2× zeer klein. Omdat microscoopbeelden in principe niet bewegen is een langere sluitertijd geen probleem. Praktisch gesproken is het het beste om de belichting eerst volledig automatisch in te stellen. Schakel dan over naar Auto 2×: de sluitertijd blijft automatisch, de gain wordt vastgezet op 2×. Met AU_FIXED_GAIN in .env.local kan die waarde worden aangepast; de knoptekst verandert mee. De sluitertijd kan dan bij 15 fps tegen de maximum grens aan lopen (plm 65 ms) waardoor het beeld te donker wordt. Het systeem activeert dan in automatische belichting 5 fps. De sluitertijd loopt dan door tot maximaal 120 ms. (Als de sluitertijd lager dan 55 ms wordt in automatische belichting schakelt het systeem weer naar 15 fps). 
+
+Nog steeds te donker? Schakel over naar handmatig en stel de tijd zelf in en wijzig fps eventueel naar 2 of 1. Natuurlijk kan er ook gewoon in volledig automatische mode worden gewerkt, alleen kan dan de ruis toenemen. Let op het instellen van de camera zoals beneden beschreven!
 
 ## Field of view
 
@@ -136,9 +162,7 @@ Kalibreren kan in de grote Liveview. Zet **Cal** aan, plaats de groene lijn over
 
 ## Metingen en export
 
-In de grote Liveview kunnen twee lijnen worden getekend. Bij een foto-opname met meetlijnen, een ingevulde FOV en/of tekst wordt automatisch één afzonderlijk `-overlay.png`-bestand gemaakt, ook bij een HDR-serie. Met FOV staan de horizontale en verticale zwart-witte schalen buiten het originele beeld. Elk blok stelt de afstand voor die in het eerste zwarte blok van de horizontale schaal staat (bijvoorbeeld `2 mm / div`). Bij meetlijnen bevat de legenda ook de lengtes, hoek en verhouding rood/blauw (in procenten). Zonder FOV worden lengtes in previewpixels vermeld en ontbreken de schalen. Een optioneel versleepbaar tekstvlak groeit mee met de tekst en wordt op dezelfde beeldpositie als wit vlak met zwarte tekst geëxporteerd. De tekst en meetlijnen blijven gedurende de browsersessie bewaard. Horizontale en verticale spiegeling van de preview wordt ook toegepast bij de opname (inclusief HDR-brackets). Meetlijnen en tekstvlak volgen de beeldoriëntatie; schalen en tekst blijven normaal leesbaar. De oorspronkelijke foto's blijven ongewijzigd.
-
-Gebruik *overlay.sh* in de photos-directory: `./overlay.sh foto.jpg`. Het script maakt `foto-measured.jpg` (JPEG-kwaliteit 90) zonder het oorspronkelijke beeld te schalen. Het zoekt eerst naar een overlay met dezelfde basisnaam en daarna naar `YYMMDD-HHMMSS*-overlay.png` in dezelfde directory. Bij meerdere mogelijke overlays moet de juiste PNG expliciet worden opgegeven. Voor verliesvrije uitvoer kan expliciet een PNG-bestandsnaam als derde argument worden opgegeven. Voor een verwerkt HDR- of stackresultaat met dezelfde afmetingen en tijdstempel volstaat `./overlay.sh YYMMDD-HHMMSS-resultaat.tif`. Een specifieke overlay kan ook expliciet worden opgegeven: `./overlay.sh resultaat.tif foto-overlay.png`. Het script vereist ImageMagick 7 (`magick`) en weigert een bestaand uitvoerbestand te overschrijven. Voeg de meetlaag pas na eventuele HDR- en stackverwerking toe.
+In de grote Liveview kunnen twee lijnen worden getekend. Bij een foto-opname met meetlijnen, een ingevulde FOV en/of tekst wordt automatisch één afzonderlijk `-overlay.png`-bestand gemaakt, ook bij een HDR-serie. De foto zelf wordt niet aangepast. Na bewerking kan via het *'./overlay.sh'* worden samengevoegd. Daarbij moet het formaat van de afbeelding niet tussentijds zijn gewijzigd. 
 
 ## Witbalans
 
@@ -147,6 +171,10 @@ De witbalans kan het beste worden ingesteld door een wit vlak met de te gebruike
 ## Stabilisatie camera na wijzigingen
 
 Na wijzigingen in belichting, witbalans of kleurverzadiging kan het soms even duren (enkele seconden tot een seconde of acht) voor de Pi zich weer goed heeft ingesteld op de nieuwe instellingen. Dit is standaard gedrag van de Pi en geef het apparaat gewoon de tijd daarvoor. Dit geldt in het bijzonder bij Auto met vaste gain, een handmatige instelling met lage versterking of lange sluitertijden. Laat de Pi even zijn gang gaan!
+
+## Hoge PING waardes
+
+De ping die wordt getoond is een applicatieve verbindingstest. Deze is normaal gesproken tussen de 10 en 30 ms. (Veel) langere pingtijden (>100ms) duiden meestal op een probleem in de Pi: teveel achtergrondprocessen (zoals een grafische interface op een 3B+) of instabiele voeding (knipperende rode led). Oplossing is dan (tijdelijk) overschakelen naar de lage resolutie (knop rechtsboven in de cameraview).
 
 # Github pull requests, github issues
 
@@ -177,7 +205,33 @@ het nieuwe OS. In 2021 programmeerde ik alles zelf, dit pakket uit 2026 is gevib
 
 *Zelfde foto, maar nu als enkele opname. Er is in het zwart veel minder detail zichtbaar*
 
+## Effect van overlay met meetwaardes
+
+Deze foto is na bewerking met mertens samengevoegd met de overlay. In dit geval zijn er geen meetlijnen of tekst, maar is alleen de FOV-informatie toegevoegd. (Het is een detail van een schelpcamee).
+
+<a href="pictures/bovenkantschelp.jpg">
+  <img src="pictures/bovenkantschelp.jpg" width="650" alt="Camera-hanger">
+</a>
+
 ## Effect van HDR en stacking
+
+### Duidelijk effect
+
+HDR en stacking kunnen de foto's bijzonder verbeteren. Een voorbeeld is onderstaand gedegen koper. Een gestackte versie naast een enkel plaatje.
+
+<a href="pictures/kopergedegen-stack-5hdr.jpg">
+  <img src="pictures/kopergedegen-stack-5hdr.jpg" width="650" alt="Camera-hanger">
+</a>
+
+*De gestackte HDR versie*
+
+<a href="pictures/kopergedegen-std.jpg">
+  <img src="pictures/kopergedegen-std.jpg" width="650" alt="Camera-hanger">
+</a>
+
+*Een enkele foto scherpgesteld op het midden.*
+
+## Subtiel effect
 
 Het effect kan subtiel zijn, maar in de gestackte HDR versie is meer detail en scherpte te zien dan in de enkele foto.
 Met name het voorste takje, het detail in het scharnier, en de soldering. Dit is het verschil tussen een OK-ish plaatje en
