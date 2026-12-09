@@ -120,6 +120,10 @@ export const translations = {
     'saturation.range': 'Bereik',
     'saturation.setting': 'instellen...',
 
+    'contrast.title': 'Contrast',
+    'contrast.range': 'Bereik',
+    'contrast.setting': 'instellen...',
+
     'capture.photoName': 'Foto naam',
     'capture.mode': 'Opname',
     'capture.single': 'Enkel',
@@ -235,6 +239,10 @@ export const translations = {
     'saturation.title': 'Saturation',
     'saturation.range': 'Range',
     'saturation.setting': 'setting...',
+
+    'contrast.title': 'Contrast',
+    'contrast.range': 'Range',
+    'contrast.setting': 'setting...',
 
     'capture.photoName': 'Photo name',
     'capture.mode': 'Capture',

@@ -83,6 +83,20 @@ def get_saturation_factor():
     return factor
 
 
+def get_contrast_factor():
+    raw_value = os.environ.get("CONTRAST_FACTOR", "1.25").strip().replace(",", ".")
+
+    try:
+        factor = float(raw_value)
+    except ValueError as exc:
+        raise RuntimeError("CONTRAST_FACTOR must be a number") from exc
+
+    if not isfinite(factor) or factor <= 1:
+        raise RuntimeError("CONTRAST_FACTOR must be a finite number greater than 1")
+
+    return factor
+
+
 AEB_STOPS = get_aeb_stops()
 AU_FIXED_GAIN = get_au_fixed_gain()
 
@@ -110,6 +124,8 @@ EXPOSURE_VALUE_MAX = 2 * AEB_STOPS
 SATURATION_FACTOR = get_saturation_factor()
 SATURATION_MIN = 1 / SATURATION_FACTOR
 SATURATION_MAX = SATURATION_FACTOR
+
+CONTRAST_FACTOR = get_contrast_factor()
 
 AE_EXPOSURE_MODE_NORMAL = 0
 AE_EXPOSURE_MODE_LONG = 2
@@ -162,6 +178,7 @@ frame_rate = 15
 white_balance_auto = True
 white_balance_gains: tuple[float, float] | None = None
 saturation_value = 1.0
+contrast_value = 1.0
 
 ALLOWED_FRAME_RATES = {1, 2, 5, 15}
 AUTO_FPS_SLOW_EXPOSURE_US = 60_000
@@ -193,6 +210,10 @@ class PreviewResolutionSettings(BaseModel):
 
 
 class SaturationSettings(BaseModel):
+    value: float
+
+
+class ContrastSettings(BaseModel):
     value: float
 
 
@@ -552,6 +573,7 @@ async def lifespan(app: FastAPI):
                 "FrameRate": 15,
                 "AeExposureMode": get_ae_exposure_mode(15),
                 "Saturation": saturation_value,
+                "Contrast": contrast_value,
             },
         )
         picam2.configure(config)
@@ -562,6 +584,7 @@ async def lifespan(app: FastAPI):
             "ExposureValue": exposure_value,
             "AwbEnable": True,
             "Saturation": saturation_value,
+            "Contrast": contrast_value,
         })
         with output.condition:
             output.frame = None
@@ -795,6 +818,7 @@ def build_photo_metadata(
                 else None
             ),
             "saturation": saturation_value,
+            "contrast": contrast_value,
             "FOV": (
                 {"value": fov_value, "unit": fov_unit}
                 if fov_value is not None and fov_unit is not None
@@ -823,6 +847,7 @@ def restore_live_view(current_exposure):
             frame_duration_us,
         ),
         "Saturation": saturation_value,
+        "Contrast": contrast_value,
     }
 
     if exposure_auto:
@@ -978,12 +1003,14 @@ def take_photo(settings: PhotoSettings):
                     "ExposureTime": int(current_exposure),
                     "AnalogueGain": float(current_gain),
                     "Saturation": saturation_value,
+                    "Contrast": contrast_value,
                 }
             else:
                 still_controls = {
                     "AeEnable": exposure_auto,
                     "AeExposureMode": get_ae_exposure_mode(),
                     "Saturation": saturation_value,
+                    "Contrast": contrast_value,
                 }
 
                 if exposure_auto:
@@ -1362,6 +1389,57 @@ def set_saturation(settings: SaturationSettings):
     }
 
 
+def contrast_range():
+    camera_min, camera_max, _ = picam2.camera_controls["Contrast"]
+    return max(float(camera_min), 1 / CONTRAST_FACTOR), min(float(camera_max), CONTRAST_FACTOR)
+
+
+@app.get("/api/contrast")
+def get_contrast():
+    if picam2 is None:
+        raise HTTPException(status_code=503, detail="Camera not available")
+
+    minimum, maximum = contrast_range()
+    return {
+        "value": contrast_value,
+        "min": minimum,
+        "max": maximum,
+        "factor": CONTRAST_FACTOR,
+    }
+
+
+@app.put("/api/contrast")
+def set_contrast(settings: ContrastSettings):
+    global contrast_value
+
+    if picam2 is None:
+        raise HTTPException(status_code=503, detail="Camera not available")
+
+    minimum, maximum = contrast_range()
+    if not isfinite(settings.value) or not minimum <= settings.value <= maximum:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Contrast must be between {minimum:g} and {maximum:g}",
+        )
+
+    with camera_lock:
+        previous_value = contrast_value
+        contrast_value = float(settings.value)
+        current_exposure = get_latest_metadata().get("ExposureTime")
+        try:
+            restore_live_view(current_exposure)
+        except Exception:
+            contrast_value = previous_value
+            raise
+
+        return {
+            "value": contrast_value,
+            "min": minimum,
+            "max": maximum,
+            "factor": CONTRAST_FACTOR,
+        }
+
+
 @app.get("/api/exposure")
 def get_exposure():
     if picam2 is None:
@@ -1610,6 +1688,7 @@ def set_white_balance(settings: WhiteBalanceSettings):
                 "AwbEnable": True,
                 "AwbMode": 0,
                 "Saturation": saturation_value,
+                "Contrast": contrast_value,
             },
         )
 
@@ -1621,6 +1700,7 @@ def set_white_balance(settings: WhiteBalanceSettings):
             "AwbEnable": True,
             "AwbMode": 0,
             "Saturation": saturation_value,
+            "Contrast": contrast_value,
         })
 
         if exposure_auto:

@@ -68,6 +68,8 @@ Een apart **nabewerkingsscript** om de HDR-brackets en de stack foto's automatis
 
 **Kleurverzadigingsinstelling**
 
+**Contrastinstelling**. Standaard 1,00×, instelbaar van 0,80× tot 1,25× in kleine stappen. Gebruik het histogram om te controleren of details in de donkere en lichte delen behouden blijven. Met `CONTRAST_FACTOR` in `.env.local` kan het bereik worden aangepast. De instelling geldt voor de preview en de foto's.
+
 **Histogram**
 
 **Witbalans**. Kan zowel automatisch als handmatig. de praktijk leert dat handmatig bijna altijd noodzakelijk is bij microscoopgebruik. De knop setWB maakt de groen, rood en blauwintensiteiten gelijk. Leg daarvoor een wit vlak voor de camera zodat de juiste witbalans wordt ingesteld. Instellen van de **rood- en de blauwversterkingsfactor**.
@@ -170,7 +172,7 @@ De witbalans kan het beste worden ingesteld door een wit vlak met de te gebruike
 
 ## Stabilisatie camera na wijzigingen
 
-Na wijzigingen in belichting, witbalans of kleurverzadiging kan het soms even duren (enkele seconden tot een seconde of acht) voor de Pi zich weer goed heeft ingesteld op de nieuwe instellingen. Dit is standaard gedrag van de Pi en geef het apparaat gewoon de tijd daarvoor. Dit geldt in het bijzonder bij Auto met vaste gain, een handmatige instelling met lage versterking of lange sluitertijden. Laat de Pi even zijn gang gaan!
+Na wijzigingen in belichting, witbalans, kleurverzadiging of contrast kan het soms even duren (enkele seconden tot een seconde of acht) voor de Pi zich weer goed heeft ingesteld op de nieuwe instellingen. Dit is standaard gedrag van de Pi en geef het apparaat gewoon de tijd daarvoor. Dit geldt in het bijzonder bij Auto met vaste gain, een handmatige instelling met lage versterking of lange sluitertijden. Laat de Pi even zijn gang gaan!
 
 ## Hoge PING waardes
 

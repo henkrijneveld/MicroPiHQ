@@ -68,6 +68,8 @@ A separate **post-processing script** to batch-process HDR brackets and focus-st
 
 **Saturation adjustment**
 
+**Contrast adjustment**. Defaults to 1.00×, adjustable from 0.80× to 1.25× in small steps. Use the histogram to check that detail is preserved in the shadows and highlights. Set `CONTRAST_FACTOR` in `.env.local` to change the range. The setting applies to the preview and photographs.
+
 **Histogram**
 
 **White balance**. Can be automatic or manual. Experience shows that manual white balance is almost always necessary for microscopy. The SetWB button equalises the intensities of green, red and blue. Place a white surface in front of the camera to establish the correct white balance. The **red and blue gain factors** can also be adjusted.
@@ -170,7 +172,7 @@ White balance is best set by placing a white surface in front of the camera, usi
 
 ## Camera settling after changes
 
-After changing exposure, white balance or saturation, the Pi may need some time (from a few seconds to around eight seconds) to settle into the new settings. This is normal behaviour for the Pi, so give it time. It is especially noticeable with fixed-gain Auto, manual exposure with low gain, or long shutter speeds. Just let the Pi settle!
+After changing exposure, white balance, saturation or contrast, the Pi may need some time (from a few seconds to around eight seconds) to settle into the new settings. This is normal behaviour for the Pi, so give it time. It is especially noticeable with fixed-gain Auto, manual exposure with low gain, or long shutter speeds. Just let the Pi settle!
 
 ## High PING values
 

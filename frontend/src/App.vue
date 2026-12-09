@@ -55,11 +55,14 @@ const previewStreamVersion = ref(0)
 const whiteBalance = ref(null)
 const rgbSample = ref(null)
 const saturation = ref(null)
+const contrast = ref(null)
 const cameraControlBusy = ref(false)
 const whiteBalanceBusy = ref(false)
 const whiteBalanceError = ref(null)
 const saturationBusy = ref(false)
 const saturationError = ref(null)
+const contrastBusy = ref(false)
+const contrastError = ref(null)
 const photoBusy = ref(false)
 const photoError = ref(null)
 const photoName = ref('microscope')
@@ -97,6 +100,7 @@ let pingAbortController = null
 let pingBusy = false
 let cameraControlVersion = 0
 let saturationControlVersion = 0
+let contrastControlVersion = 0
 
 function isHdrMode() {
   return captureMode.value !== 'single'
@@ -434,6 +438,7 @@ async function takePhoto() {
     await loadFramerate()
     await loadWhiteBalance()
     await loadSaturation()
+    await loadContrast()
   }
 }
 
@@ -695,6 +700,67 @@ async function setSaturation(value) {
   }
 }
 
+async function loadContrast() {
+  if (
+    currentPage.value !== 'camera'
+    || photoBusy.value
+    || contrastBusy.value
+    || shuttingDown.value
+    || !status.value?.camera?.connected
+  ) {
+    return
+  }
+
+  const response = await fetch('/api/contrast')
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+
+  contrast.value = await response.json()
+}
+
+async function setContrast(value) {
+  if (!contrast.value) {
+    return
+  }
+
+  contrastControlVersion += 1
+  const requestVersion = contrastControlVersion
+  contrastBusy.value = true
+  contrastError.value = null
+  const nextValue = Math.max(contrast.value.min, Math.min(contrast.value.max, Number(Number(value).toFixed(2))))
+
+  try {
+    const response = await fetch('/api/contrast', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ value: nextValue }),
+    })
+
+    if (!response.ok) {
+      throw new Error(await getResponseError(response))
+    }
+
+    const result = await response.json()
+
+    if (requestVersion === contrastControlVersion) {
+      contrast.value = result
+      previewStreamVersion.value += 1
+    }
+  } catch (exc) {
+    if (requestVersion === contrastControlVersion) {
+      contrastError.value = exc.message
+    }
+  } finally {
+    if (requestVersion === contrastControlVersion) {
+      contrastBusy.value = false
+    }
+  }
+}
+
 async function loadFiles() {
   filesBusy.value = true
   filesError.value = null
@@ -943,6 +1009,7 @@ async function loadCameraPage() {
       await loadPreviewResolution()
       await loadWhiteBalance()
       await loadSaturation()
+      await loadContrast()
       startCameraPolling()
     }
   } catch (exc) {
@@ -1233,7 +1300,7 @@ onUnmounted(() => {
         <RgbHistogram
           :source-element="previewImage"
           :interval-ms="500"
-          :paused="whiteBalanceBusy"
+          :paused="whiteBalanceBusy || contrastBusy"
           @sample="updateRgbSample"
         />
         <div class="white-balance-adjustments">
@@ -1279,6 +1346,27 @@ onUnmounted(() => {
         </p>
         <p v-if="saturationError" class="error-message compact-info">
           {{ t('common.error') }}: {{ saturationError }}
+        </p>
+      </section>
+
+      <section v-if="contrast" id="contrast-panel" class="ui-panel">
+        <h2>{{ t('contrast.title') }}</h2>
+        <NumberStepper
+          :model-value="contrast.value"
+          :step="0.01"
+          :outer-step="0.05"
+          :min="contrast.min"
+          :max="contrast.max"
+          suffix="×"
+          :disabled="photoBusy || contrastBusy || saturationBusy || cameraControlBusy || whiteBalanceBusy || shuttingDown"
+          @commit="setContrast"
+        />
+        <p class="compact-info">
+          {{ t('contrast.range') }}: {{ formatSaturation(contrast.min) }}×–{{ formatSaturation(contrast.max) }}×
+          <span v-if="contrastBusy"> · {{ t('contrast.setting') }}</span>
+        </p>
+        <p v-if="contrastError" class="error-message compact-info">
+          {{ t('common.error') }}: {{ contrastError }}
         </p>
       </section>
     </aside>
