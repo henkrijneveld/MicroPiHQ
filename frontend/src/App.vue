@@ -101,6 +101,9 @@ let pingBusy = false
 let cameraControlVersion = 0
 let saturationControlVersion = 0
 let contrastControlVersion = 0
+let captureVersion = 0
+const CAMERA_READ_TIMEOUT_MS = 3000
+const cameraReads = new Map()
 
 function isHdrMode() {
   return captureMode.value !== 'single'
@@ -283,17 +286,54 @@ function stopPingPolling() {
   pingAbortController = null
 }
 
+// At most one read per endpoint, including post-capture refreshes.
+async function readCameraJson(path) {
+  if (cameraReads.has(path)) return null
+
+  const controller = new AbortController()
+  cameraReads.set(path, controller)
+  const timeout = setTimeout(() => controller.abort(), CAMERA_READ_TIMEOUT_MS)
+  try {
+    const response = await fetch(path, {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const result = await response.json()
+    return controller.signal.aborted ? null : result
+  } catch (error) {
+    if (controller.signal.aborted) return null
+    throw error
+  } finally {
+    clearTimeout(timeout)
+    if (cameraReads.get(path) === controller) cameraReads.delete(path)
+  }
+}
+
+function cancelCameraReads(photoStatusOnly = false) {
+  for (const [path, controller] of cameraReads) {
+    if ((path === '/api/photo/status') === photoStatusOnly) controller.abort()
+  }
+}
+
+function pollCamera(load) {
+  // A transient read failure must not stop subsequent polls.
+  load().catch(() => {})
+}
+
 function startCameraPolling() {
+  if (currentPage.value !== 'camera') return
   if (!exposureTimer) {
-    exposureTimer = setInterval(loadExposure, 500)
+    exposureTimer = setInterval(() => pollCamera(loadExposure), 500)
   }
 
   if (!whiteBalanceTimer) {
-    whiteBalanceTimer = setInterval(loadWhiteBalance, 1000)
+    whiteBalanceTimer = setInterval(() => pollCamera(loadWhiteBalance), 1000)
   }
 }
 
 function stopCameraPolling() {
+  cancelCameraReads()
   if (exposureTimer) {
     clearInterval(exposureTimer)
     exposureTimer = null
@@ -306,16 +346,13 @@ function stopCameraPolling() {
 }
 
 async function loadPhotoStatus() {
+  if (!photoBusy.value) return
+  const version = captureVersion
   try {
-    const response = await fetch('/api/photo/status')
-
-    if (!response.ok) {
-      return
-    }
-
-    photoProgress.value = await response.json()
+    const result = await readCameraJson('/api/photo/status')
+    if (result && photoBusy.value && version === captureVersion) photoProgress.value = result
   } catch (_) {
-    // De opname zelf bepaalt of er werkelijk een fout is.
+    // The capture request itself determines whether the capture failed.
   }
 }
 
@@ -327,6 +364,7 @@ function startPhotoStatusPolling() {
 }
 
 function stopPhotoStatusPolling() {
+  cancelCameraReads(true)
   if (photoStatusTimer) {
     clearInterval(photoStatusTimer)
     photoStatusTimer = null
@@ -392,7 +430,9 @@ async function takePhoto() {
     return
   }
 
+  const version = ++captureVersion
   photoBusy.value = true
+  cancelCameraReads()
   lastSavedFiles.value = []
   photoProgress.value = null
   startPhotoStatusPolling()
@@ -434,11 +474,11 @@ async function takePhoto() {
     photoProgress.value = null
     // Reconnect after the encoder has been stopped and restarted for capture.
     previewStreamVersion.value += 1
-    await loadExposure()
-    await loadFramerate()
-    await loadWhiteBalance()
-    await loadSaturation()
-    await loadContrast()
+    // Exposure polling also updates FPS; independent reads cannot pile up.
+    for (const load of [loadExposure, loadWhiteBalance, loadSaturation, loadContrast]) {
+      if (version !== captureVersion || photoBusy.value || currentPage.value !== 'camera') break
+      await load().catch(() => {})
+    }
   }
 }
 
@@ -536,16 +576,12 @@ async function loadExposure() {
   }
 
   const requestVersion = cameraControlVersion
-  const response = await fetch('/api/exposure')
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`)
-  }
-
-  const result = await response.json()
+  const result = await readCameraJson('/api/exposure')
+  if (!result) return
 
   if (
-    photoBusy.value
+    currentPage.value !== 'camera'
+    || photoBusy.value
     || cameraControlBusy.value
     || shuttingDown.value
     || requestVersion !== cameraControlVersion
@@ -572,9 +608,12 @@ async function loadPreviewResolution() {
     || !status.value?.camera?.connected
   ) return
 
-  const response = await fetch('/api/preview/resolution')
-  if (!response.ok) throw new Error(await getResponseError(response))
-  previewResolution.value = await response.json()
+  const requestVersion = cameraControlVersion
+  const result = await readCameraJson('/api/preview/resolution')
+  if (result && ['camera', 'liveview'].includes(currentPage.value) && !photoBusy.value
+    && !cameraControlBusy.value && !shuttingDown.value && requestVersion === cameraControlVersion) {
+    previewResolution.value = result
+  }
 }
 
 async function setPreviewResolution(resolution) {
@@ -611,13 +650,11 @@ async function loadFramerate() {
     return
   }
 
-  const response = await fetch('/api/framerate')
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`)
+  const requestVersion = cameraControlVersion
+  const result = await readCameraJson('/api/framerate')
+  if (result && currentPage.value === 'camera' && !photoBusy.value && !cameraControlBusy.value && !shuttingDown.value && requestVersion === cameraControlVersion) {
+    framerate.value = result
   }
-
-  framerate.value = await response.json()
 }
 
 async function loadWhiteBalance() {
@@ -631,13 +668,10 @@ async function loadWhiteBalance() {
     return
   }
 
-  const response = await fetch('/api/whitebalance')
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`)
+  const result = await readCameraJson('/api/whitebalance')
+  if (result && currentPage.value === 'camera' && !photoBusy.value && !whiteBalanceBusy.value && !shuttingDown.value) {
+    whiteBalance.value = result
   }
-
-  whiteBalance.value = await response.json()
 }
 
 async function loadSaturation() {
@@ -651,13 +685,11 @@ async function loadSaturation() {
     return
   }
 
-  const response = await fetch('/api/saturation')
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`)
+  const requestVersion = saturationControlVersion
+  const result = await readCameraJson('/api/saturation')
+  if (result && currentPage.value === 'camera' && !photoBusy.value && !saturationBusy.value && !shuttingDown.value && requestVersion === saturationControlVersion) {
+    saturation.value = result
   }
-
-  saturation.value = await response.json()
 }
 
 async function setSaturation(value) {
@@ -711,13 +743,11 @@ async function loadContrast() {
     return
   }
 
-  const response = await fetch('/api/contrast')
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`)
+  const requestVersion = contrastControlVersion
+  const result = await readCameraJson('/api/contrast')
+  if (result && currentPage.value === 'camera' && !photoBusy.value && !contrastBusy.value && !shuttingDown.value && requestVersion === contrastControlVersion) {
+    contrast.value = result
   }
-
-  contrast.value = await response.json()
 }
 
 async function setContrast(value) {
@@ -1018,10 +1048,12 @@ async function loadCameraPage() {
 }
 
 async function handlePageChange() {
+  // Abort old-page requests before creating the next page's stream.
+  stopCameraPolling()
   currentPage.value = window.location.hash === '#files' ? 'files' : window.location.hash === '#liveview' ? 'liveview' : 'camera'
+  previewStreamVersion.value += 1
 
   if (currentPage.value === 'liveview') {
-    stopCameraPolling()
     try {
       if (!status.value) await loadCameraPage()
       else await loadPreviewResolution()
@@ -1032,7 +1064,6 @@ async function handlePageChange() {
   }
 
   if (currentPage.value === 'files') {
-    stopCameraPolling()
     await loadFiles()
     return
   }
@@ -1059,7 +1090,7 @@ onUnmounted(() => {
     <div class="liveview-image-area"
       @pointerdown="startLiveviewDrag" @pointermove="moveLiveviewDrag"
       @pointerup="endLiveviewDrag" @pointercancel="endLiveviewDrag" @lostpointercapture="endLiveviewDrag">
-      <img v-if="status?.camera?.connected" ref="liveviewImage" class="liveview-image"
+      <img v-if="status?.camera?.connected" ref="liveviewImage" :key="previewStreamVersion" class="liveview-image"
         :class="'liveview-' + liveviewMode"
         :style="{ transform: `translate(calc(-50% + ${liveviewOffset.x}px), calc(-50% + ${liveviewOffset.y}px)) scale(${previewFlip.includes('h') ? -1 : 1}, ${previewFlip.includes('v') ? -1 : 1})` }"
         :src="`/api/stream?view=${previewStreamVersion}`" :alt="t('aria.liveCameraImage')" draggable="false">
@@ -1157,6 +1188,7 @@ onUnmounted(() => {
       <img
         v-if="status?.camera?.connected"
         ref="previewImage"
+        :key="previewStreamVersion"
         :style="{ '--preview-flip-x': previewFlip.includes('h') ? -1 : 1, '--preview-flip-y': previewFlip.includes('v') ? -1 : 1 }"
         :src="`/api/stream?view=${previewStreamVersion}`"
         :alt="t('aria.liveCameraImage')"
@@ -1300,7 +1332,7 @@ onUnmounted(() => {
         <RgbHistogram
           :source-element="previewImage"
           :interval-ms="500"
-          :paused="whiteBalanceBusy || contrastBusy"
+          :paused="photoBusy || whiteBalanceBusy || contrastBusy || saturationBusy || cameraControlBusy"
           @sample="updateRgbSample"
         />
         <div class="white-balance-adjustments">

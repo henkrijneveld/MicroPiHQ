@@ -1,3 +1,4 @@
+import asyncio
 import io
 from collections import deque
 import json
@@ -692,7 +693,7 @@ def stream_stats():
     }
 
 
-def generate_mjpeg():
+async def generate_mjpeg():
     global stream_client_next_id
 
     with stream_stats_lock:
@@ -706,19 +707,14 @@ def generate_mjpeg():
     try:
         while not stream_stop.is_set():
             with output.condition:
-                output.condition.wait_for(
-                    lambda: stream_stop.is_set()
-                    or (
-                        output.frame is not None
-                        and output.sequence != last_sequence
-                    )
-                )
-
-                if stream_stop.is_set():
-                    return
-
                 frame = output.frame
                 sequence = output.sequence
+
+            if frame is None or sequence == last_sequence:
+                # The encoder may be stopped during capture. Do not occupy a
+                # worker thread while waiting; disconnect can cancel this await.
+                await asyncio.sleep(min(0.1, 0.5 / frame_rate))
+                continue
 
             skipped = max(0, sequence - last_sequence - 1) if last_sequence else 0
             last_sequence = sequence
@@ -740,12 +736,21 @@ def generate_mjpeg():
             stream_clients.pop(client_id, None)
 
 
+class MJPEGStreamingResponse(StreamingResponse):
+    async def stream_response(self, send):
+        try:
+            await super().stream_response(send)
+        finally:
+            # Also close the generator if disconnect occurs during ASGI send.
+            await self.body_iterator.aclose()
+
+
 @app.get("/api/stream")
-def stream():
+async def stream():
     if picam2 is None:
         raise HTTPException(status_code=503, detail=camera_error or "Camera not available")
 
-    return StreamingResponse(
+    return MJPEGStreamingResponse(
         generate_mjpeg(),
         media_type="multipart/x-mixed-replace; boundary=FRAME",
         headers={
